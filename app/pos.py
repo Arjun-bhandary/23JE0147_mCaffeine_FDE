@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
-from app import checks, db, permissions, storage
+from app import checks, db, extract, permissions, storage
 from app.auth import User, current_user
 from app.parse import ParseError, decimal_text, parse_date, parse_money, parse_number
 
@@ -295,25 +295,85 @@ async def upload_po(request: Request, user: User = Depends(current_user)):
     if not data.startswith(b"%PDF-"):  # every PDF starts with these bytes, whatever its name says
         raise HTTPException(status_code=415, detail=NOT_A_PDF)
 
-    return await run_in_threadpool(create_draft, user, filename, data)
+    try:
+        extraction = await run_in_threadpool(extract.extract_po, data)  # CPU work: keep it off the event loop
+    except extract.UnreadablePDF as exc:
+        log.info("Upload refused, can't open as a PDF: %s", exc)
+        raise HTTPException(status_code=422, detail="This file couldn't be opened as a PDF. "
+                                                    "It may be damaged or password-protected.")
+    return await run_in_threadpool(create_draft, user, filename, data, extraction)
 
 
-def create_draft(user: User, filename: str, data: bytes) -> dict:
-    """INSERT the PO and its CREATE history entry, upload the PDF, then COMMIT, all in one transaction.
-    If the upload fails, the INSERTs are rolled back, so there is never a PO without its PDF."""
+def fit_for_database(found: dict) -> tuple[dict, list[dict]]:
+    """Extracted values the database would refuse become blanks, which the checks then flag: the same
+    limits PUT enforces with a 422 (positive quantity and price, sizes that fit the columns)."""
+    def number(value, key: str, positive: bool = False):
+        if value is None or value >= LIMITS[key] or (positive and value <= 0):
+            return None
+        return value
+
+    def text(value, key: str):
+        return value if value and len(value) <= TEXT_LIMITS[key] else None
+
+    header = {
+        "po_number": text(found["po_number"], "po_number"),
+        "po_date": found["po_date"],
+        "vendor_name": text(found["vendor_name"], "vendor_name"),
+        "document_total": number(found["document_total"], "document_total"),
+    }
+    lines = [{
+        "sku": text(line["sku"], "sku"),
+        "description": text(line["description"], "description"),
+        "quantity": number(line["quantity"], "quantity", positive=True),
+        "unit_price": number(line["unit_price"], "unit_price", positive=True),
+        "line_total": number(line["line_total"], "line_total"),
+    } for line in found["line_items"]]
+    return header, lines
+
+
+def insert_lines(conn, po_id: int, lines: list[dict]) -> None:
+    for line_no, line in enumerate(lines, start=1):
+        conn.execute(
+            "INSERT INTO line_items (po_id, line_no, sku, description, quantity, unit_price, line_total)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (po_id, line_no, line["sku"], line["description"], line["quantity"], line["unit_price"],
+             line["line_total"]),
+        )
+
+
+def duplicate_number(exc: psycopg.errors.UniqueViolation, po_number: str | None) -> HTTPException:
+    """409 for a PO number that exists, whoever created it. Only the number: never who has it or what that
+    PO contains. Any other unique violation is not ours to explain, so it is re-raised."""
+    if exc.diag.constraint_name != "po_number_unique":
+        raise exc
+    return HTTPException(status_code=409, detail=f"PO number {po_number} already exists.")
+
+
+def create_draft(user: User, filename: str, data: bytes, extraction: dict) -> dict:
+    """INSERT the PO, its line items and its CREATE history entry, upload the PDF, then COMMIT, all in one
+    transaction. A duplicate PO number fails at the INSERT, before anything is stored. If the upload
+    fails, the INSERTs are rolled back, so there is never a PO without its PDF."""
+    header, lines = fit_for_database(extraction)
+    method = extraction["extraction_method"]
+    how = "read from its text layer" if method == "text_layer" else f"not readable ({extraction['reason']})"
     key = storage.new_key()
     uploaded = False
     try:
         with db.connect() as conn:  # the transaction commits when this block ends without an error
-            po_id = conn.execute(
-                "INSERT INTO purchase_orders (created_by, extraction_method, pdf_path, pdf_filename)"
-                " VALUES (%s, 'manual', %s, %s) RETURNING id",
-                (user.id, key, filename),
-            ).fetchone()["id"]
+            try:
+                po_id = conn.execute(
+                    "INSERT INTO purchase_orders (po_number, po_date, vendor_name, document_total, created_by,"
+                    " extraction_method, pdf_path, pdf_filename) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                    (header["po_number"], header["po_date"], header["vendor_name"], header["document_total"],
+                     user.id, method, key, filename),
+                ).fetchone()["id"]
+            except psycopg.errors.UniqueViolation as exc:
+                raise duplicate_number(exc, header["po_number"])
+            insert_lines(conn, po_id, lines)
             conn.execute(
                 "INSERT INTO po_actions (po_id, actor_id, action, to_status, remark)"
                 " VALUES (%s, %s, 'CREATE', 'DRAFT', %s)",
-                (po_id, user.id, f"Uploaded {filename}"),
+                (po_id, user.id, f"Uploaded {filename}, {how}"),
             )
             storage.upload(key, data)
             uploaded = True
@@ -325,8 +385,9 @@ def create_draft(user: User, filename: str, data: bytes) -> dict:
         if uploaded:  # the COMMIT failed after the upload: remove the file so it isn't orphaned
             storage.delete_quietly(key)
         raise
-    log.info("PO %s created by user %s from %s (%d bytes)", po_id, user.id, filename, len(data))
-    return detail
+    log.info("PO %s created by user %s from %s (%d bytes, %s, %d lines)", po_id, user.id, filename, len(data),
+             how, len(lines))
+    return {**detail, "extraction_note": extraction["note"], "extraction_detail": extraction["detail"]}
 
 
 # --- Reading --------------------------------------------------------------------------------------
@@ -384,18 +445,9 @@ def edit_po(po_id: int, user: User = Depends(current_user), body=Depends(json_bo
                 (header["po_number"], header["po_date"], header["vendor_name"], header["document_total"], po_id),
             )
         except psycopg.errors.UniqueViolation as exc:
-            if exc.diag.constraint_name != "po_number_unique":
-                raise
-            # Only the number the user typed: never who has it or what that PO contains.
-            raise HTTPException(status_code=409, detail=f"PO number {header['po_number']} already exists.")
+            raise duplicate_number(exc, header["po_number"])
         conn.execute("DELETE FROM line_items WHERE po_id = %s", (po_id,))
-        for line_no, line in enumerate(lines, start=1):
-            conn.execute(
-                "INSERT INTO line_items (po_id, line_no, sku, description, quantity, unit_price, line_total)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (po_id, line_no, line["sku"], line["description"], line["quantity"], line["unit_price"],
-                 line["line_total"]),
-            )
+        insert_lines(conn, po_id, lines)
         log.info("PO %s edited by user %s (%d lines)", po_id, user.id, len(lines))
         return po_detail(conn, load_po(conn, po_id), user)
 

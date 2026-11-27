@@ -87,3 +87,9 @@ def test_no_file_is_422(client, users, send):
 ])
 def test_filename_keeps_only_the_name(raw, clean):
     assert pos.clean_filename(raw) == clean
+
+
+def test_a_file_that_starts_like_a_pdf_but_isnt_one_is_422(client, users):
+    login(client, "creator1")
+    r = upload(client, b"%PDF-1.4\nthis is not really a PDF")
+    assert r.status_code == 422 and "couldn't be opened as a PDF" in r.json()["error"]

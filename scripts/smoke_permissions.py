@@ -24,9 +24,8 @@ from pathlib import Path
 from smoke_auth import Browser  # same folder; also loads .env
 
 ROOT = Path(__file__).resolve().parent.parent
-# Phase 4 note: once uploads read the PDF, sample_1 gets PO-2026-001 and a second run would hit 409.
-# Switch this to sample_4_garbled.pdf (unreadable, so it never gets a PO number).
-SAMPLE = ROOT / "samples" / "sample_1_digital.pdf"
+# sample_4 is unreadable, so it always uploads as a blank manual DRAFT and never collides on a PO number.
+SAMPLE = ROOT / "samples" / "sample_4_garbled.pdf"
 RUN = time.strftime("%m%d%H%M%S")
 NO_SUCH_PO = 999_999_999
 
@@ -47,7 +46,13 @@ def send(browser: Browser, method: str, path: str, data: bytes | None, content_t
         with browser.opener.open(request, timeout=120) as response:
             status, raw = response.status, response.read()
     except urllib.error.HTTPError as error:
-        status, raw = error.code, error.read()
+        status = error.code
+        try:
+            raw = error.read()
+        except ConnectionError:
+            # The server refused before reading our upload (e.g. 401) and closed the connection. The status
+            # line already arrived; only the rest of the reply was cut off.
+            raw = b""
     try:
         return status, json.loads(raw) if raw else None
     except ValueError:

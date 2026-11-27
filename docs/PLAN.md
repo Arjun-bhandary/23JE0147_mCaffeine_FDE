@@ -23,7 +23,7 @@ every action is logged.
 - Config from `os.environ` (python-dotenv loads `.env` locally only). stdlib logging to stdout.
 - Render free tier, native Python runtime (no Docker).
 - Approved libraries: fastapi, uvicorn, itsdangerous, python-multipart, psycopg[binary], psycopg-pool, bcrypt,
-  supabase, pdfplumber, python-dotenv; pytest (dev). Anything else: ask first.
+  supabase, pdfplumber, python-dotenv; pytest and fpdf2 (dev only). Anything else: ask first.
 
 ## Layout
 
@@ -36,7 +36,7 @@ app/permissions.py  EVERY authorization rule (403 / 404 / 409)
 app/pos.py          /api/pos routes: load -> permissions -> SQL + history -> commit
 app/parse.py        money and date parsing (pure)
 app/checks.py       PO checks (pure)
-app/extract.py      pdfplumber -> fields, readable / unreadable
+app/extract.py      pdfplumber -> fields, readable / unreadable (no FastAPI / DB imports)
 app/storage.py      Supabase Storage upload + signed URL
 static/             login.html, index.html, po.html, app.js, style.css
 db/schema.sql
@@ -260,7 +260,7 @@ a fake-data seed with placeholder PDF paths.
 | 3 | **Workflow:** `permissions.check` / `TRANSITIONS` / `allowed_actions`, `parse.py`, `checks.py`, PUT / submit / approve / reject with `FOR UPDATE` + history; pytest for every user x status x action, the checks and the parsers; `scripts/smoke_permissions.py`. | pytest green. Smoke script passes locally and against the live URL, including concurrent approves (one 200, one 409, one APPROVE row in history). | 4 |
 | 4 | **PDF reading:** `app/extract.py`: readability test, L1 header + total, then L2 lines with wrapped descriptions joined; tests on the 4 samples. | S1-S4 behave as in section 1. | 3 |
 | 5 | **UI:** login, list + upload, PO page (form, lines table, highlighted fields, history, PDF link, buttons from `allowed_actions`), shared `app.js` fetch wrapper (401 -> login). DD-MM-YYYY display, IST timestamps. | Happy path and reject -> resubmit work by clicking only, as each of the four users. | 3 |
-| 6 | **Hardening:** `psycopg.OperationalError` -> friendly 503 "database unavailable" (not a 500), one log line per request (method, path, status, ms, user id), early 413 on `Content-Length`, cookie `https_only` + `SameSite=Lax`, RLS verified, rebuild from an empty DB, `git log -p` secret scan, then `init_db.py --reset --confirm <ref>` on live so it holds only the four users. | "Approve is failing on Monday" drill: remove `DATABASE_URL` on Render -> `/health` 503 + a readable log line; no traceback reachable from the UI. | 2 |
+| 6 | **Hardening:** `psycopg.OperationalError` -> friendly 503 "database unavailable" (not a 500), consider reading (up to 5 MB) and discarding the body of a refused upload so large-upload clients get the 401/403 instead of a connection reset, one log line per request (method, path, status, ms, user id), early 413 on `Content-Length`, cookie `https_only` + `SameSite=Lax`, RLS verified, rebuild from an empty DB, `git log -p` secret scan, then `init_db.py --reset --confirm <ref>` on live so it holds only the four users. | "Approve is failing on Monday" drill: remove `DATABASE_URL` on Render -> `/health` 503 + a readable log line; no traceback reachable from the UI. | 2 |
 | 7 | **README + transcripts.** | Every README item in section 1 ticked. | 1.5 |
 
 ### Scripts
@@ -284,6 +284,41 @@ a fake-data seed with placeholder PDF paths.
   - Fires two approves (approver1, lead1) at one SUBMITTED PO at the same moment and expects exactly one
     200 and one 409.
   - Smoke POs stay (history is append-only) until the Phase 6 reset.
+
+### PDF reading (Phase 4, app/extract.py)
+
+- **Readability gate first.** Every threshold is in one block at the top of `extract.py`, with the reason
+  for its value. Text passes when it has:
+  - at least 50 non-space characters,
+  - at least 80% of them ordinary (ASCII letters, digits, punctuation, or ₹),
+  - at least 2 of the PO/Order, Date and Total word groups.
+  Otherwise the result is `manual` with every field empty. If an image also covers at least half the page,
+  the reason is "scanned". The user always sees the same simple note: "We couldn't read this PDF
+  automatically. Please type the details in."
+- **Header fields** are found by label regexes over `extract_text()` lines:
+  - PO number: `PO Number`, `P.O. #`, `PO No.`, `Order No.`, `Purchase Order No.`. The value is one
+    token containing a digit.
+  - Date: `PO Date`, `Order Date`, a bare `Date` (but not Delivery / Invoice / Due / Dispatch / Expiry Date).
+    The first labelled date decides; there is no fallback.
+  - Vendor: `Vendor`, `Supplier`, optionally followed by `Name`. Same line only, up to the next `Word :` label.
+  - Total, in priority order: `PO TOTAL`, `Grand Total`, `Total Amount`, `Total`. Never `Sub Total`. Within
+    a label the last match wins, since footers come last.
+  - A field that isn't found stays blank, and the checks flag it.
+- **Line items** are read from the right: the last three number tokens are amount, unit price and qty.
+  - A number token may carry ₹ / Rs. / INR, stuck on or space-separated, and decimals are optional.
+  - Everything between the SKU (and an optional `Sr.` number) and those three is the description.
+  - A wrapped line is a continuation: no SKU, fewer than three numbers, no `Word :` label, and not a table
+    header or page footer.
+  - The first total line ends the table.
+- **Values** go through `parse.py`. On upload, anything the DB would refuse becomes blank
+  (`fit_for_database`). A duplicate PO number is 409 at the INSERT, before the PDF is stored.
+- **Known limits (for the README):**
+  - A two-word right-hand label (`Payment Terms :`) would leave its first word in the vendor value.
+  - SKUs must start with letters and contain a digit.
+  - Totals that include tax or discounts will fail the PO maths check against the line totals.
+  - Reading word x positions is the next step for all of these.
+- **Fixtures:** `scripts/make_fixtures.py` writes four of our own POs to `tests/fixtures/`, and
+  `tests/test_extract.py` holds their expected values. Regenerated files are byte-identical.
 
 ### Local vs Render
 

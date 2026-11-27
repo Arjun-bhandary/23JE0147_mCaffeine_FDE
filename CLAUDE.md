@@ -24,7 +24,7 @@ PO approval tool for the PEP Brands FDE take-home. The full plan is in `docs/PLA
 - Config from `os.environ` (python-dotenv for local only). stdlib logging to stdout.
 - Render free tier, native Python runtime (no Docker).
 - Approved libraries: fastapi, uvicorn, itsdangerous, python-multipart, psycopg[binary], psycopg-pool, bcrypt,
-  supabase, pdfplumber, python-dotenv; pytest (dev only).
+  supabase, pdfplumber, python-dotenv; pytest and fpdf2 (dev only: tests and test fixtures).
 
 ## Non-negotiables
 
