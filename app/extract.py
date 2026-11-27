@@ -27,14 +27,14 @@ from app.parse import ParseError, decimal_text, parse_date, parse_money, parse_n
 # --- Readability thresholds: every number that decides "real text or not", in one place -----------
 
 MIN_TEXT_CHARS = 50
-# Non-space characters needed to count as a text layer at all. Our samples have 578-712; a scanned page
+# Non-space characters needed to count as a text layer at all. Samples 1-3 have 509-636; a scanned page
 # may still carry a few stray characters (a page number, a stamp), which is not a text layer.
 
 MIN_SENSIBLE_SHARE = 0.80
 # Share of those characters that must be ordinary: ASCII letters, digits, punctuation, or ₹. Samples 1-3
-# score 98-100%; the garbled sample 4 scores about 22% (it is mostly symbols such as ¿ ¶ ± ¦). 80% leaves
-# room for accented vendor names and odd symbols without letting noise through. This is the "does the
-# text make sense" test: how much text there is alone would pass sample 4 (374 characters).
+# score 100%; the garbled sample 4 scores 11% (it is mostly symbols such as ¿ ¶ ± ¦). 80% leaves room for
+# accented vendor names and odd symbols without letting noise through. This is the "does the text make
+# sense" test: how much text there is alone would pass sample 4 (328 non-space characters).
 
 MIN_ANCHOR_WORDS = 2
 # Of the three word groups every PO has (PO/Order, Date, Total), at least two must appear. A text layer

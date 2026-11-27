@@ -1,6 +1,6 @@
 # PO approval tool: build plan
 
-Candidate: Arjun Bhandary · Admission number: `<ADMISSION_NUMBER>` · Repo: `<ADMISSION_NUMBER>_mCaffeine_FDE`
+Candidate: Arjun Bhandary · Admission number: 23JE0147 · Repo: github.com/Arjun-bhandary/23JE0147_mCaffeine_FDE
 Deadline: 28-11-2026, 22:00 IST. Brief: `_brief/brief.pdf` (gitignored, not for the repo).
 
 A creator uploads a PO PDF. The app reads digital PDFs, checks the maths and duplicates, the creator fixes
@@ -119,7 +119,7 @@ tests/
   one line explaining why there are two sessions.
 
 ### Submission
-- [ ] Public repo `<ADMISSION_NUMBER>_mCaffeine_FDE`, committed at the end of every phase, before 28-11-2026
+- [ ] Public repo `23JE0147_mCaffeine_FDE`, committed at the end of every phase, before 28-11-2026
   22:00 IST.
 
 ## 2. Data model (`db/schema.sql`, safe to re-run)
@@ -395,7 +395,7 @@ started. "smoke:" means a case in `scripts/smoke_permissions.py` (70/70 on a fre
 
 | Item | Status | Evidence |
 |---|---|---|
-| A Login (4) | Partial | bcrypt `app/auth.py:47`; same 401 for unknown user and wrong password `app/auth.py:22` and `:30`; 4 users `scripts/init_db.py:24`; `$2b$12$` in `check_db.py`; `test_auth.py` (22 tests); `smoke_auth.py` 12/12. **Logins not yet in the README.** |
+| A Login (4) | Done (password placeholder) | bcrypt `app/auth.py:47`; same 401 for unknown user and wrong password `app/auth.py:22` and `:30`; 4 users `scripts/init_db.py:24`; `$2b$12$` in `check_db.py`; `test_auth.py` (22 tests); `smoke_auth.py` 12/12. Logins in `README.md` §1 (password left as `<PASSWORD>`). |
 | A Role / own-data checks (9) | Done | `app/permissions.py:61` `check()`, approver first `:66`, own PO `:69`, visibility `:37`/`:42`; `test_permissions.py::test_matrix` (96 cases); smoke: creator2 GET/PUT/submit 404, creator2 approves 403, lead1 own 403, approver1 approves DRAFT 404 |
 | A Status flow (8) | Done | `TRANSITIONS` `app/permissions.py:22`, `EDITABLE` `:27`; row lock `app/pos.py:57`, status guard `app/pos.py:481`; smoke: approve again 409, approver1 + lead1 approve at once [200, 409], PUT on SUBMITTED/APPROVED 409, reject `'   '` 422; DB CHECK `db/schema.sql:72` |
 | A History (4) | Done | `record_transition` `app/pos.py:476`; append-only trigger `db/schema.sql:88` (check_db: UPDATE/DELETE/TRUNCATE refused); shown on the PO page `static/app.js:459`; smoke: "history: actions in order / who did each / reject reason kept" |
@@ -403,15 +403,15 @@ started. "smoke:" means a case in `scripts/smoke_permissions.py` (70/70 on a fre
 | B Object storage (4) | Done | private bucket, random keys `app/storage.py:47`, 60 s signed URLs `:16`/`:56`, link after the permission check `app/pos.py:437`; Phase 2 evidence: public URL denied, expired link refused, storage failure leaves no row |
 | B Health, errors, logs (4) | Done locally | `/health` `app/main.py:139` (503 in 5.0 s with the DB down); friendly 500 + error id `:79`; DB-down 503 `:106`; timestamped stdout `:24`; one line per request `:90`; `test_phase0.py`, `test_hardening.py`. **Render log viewer not yet seen.** |
 | B Secrets (2) | Done | env only (`app/config.py`); names only `.env.example:8`; `.gitignore:2`; full-history audit: no `.env`, no real key or connection string. **Render env vars still to set.** |
-| B Request journey in README (4) | Missing | Phase 7 |
+| B Request journey in README (4) | Done | `README.md` §4: Mermaid diagram + the upload journey, including duplicate and unreadable cases |
 | P1 L1 (8) | Done | `app/extract.py` (gate `:29`/`:132`, labels `:154`); DRAFT + method `app/pos.py:371`; checks `app/checks.py:30` (tolerance `:15`, warning `:16`); money `app/parse.py:43`; field highlights `static/app.js:495`; submit re-checks `app/pos.py:495`; duplicate 409 `app/pos.py:363` |
 | P1 L2 (7) | Done | `find_line_items` `app/extract.py:233`, continuation `:223`; editable table `static/po.html:39`; `test_extract.py::test_extracted_values` (MC-027 joined) |
-| P1 Messiness | Done (README list pending) | `DATE_FORMATS` `app/parse.py:60`; `test_extract.py::test_po_number_labels` / `test_date_labels` / `test_total_labels`; 4 fixtures |
+| P1 Messiness | Done | `DATE_FORMATS` `app/parse.py:60`; `test_extract.py::test_po_number_labels` / `test_date_labels` / `test_total_labels`; 4 fixtures |
 | P1 Acceptance S1-S4 | Done | `test_extract.py::test_extracted_values` + `test_checks_on_extracted_values`; Phase 4 HTTP: S3 409, nothing stored |
-| P1 OCR (optional) | Not attempted, by decision | README explanation pending |
-| README (5) | Missing | Phase 7 |
+| P1 OCR (optional) | Not attempted, by decision | `README.md` §5: how it would be added + which checks catch OCR errors |
+| README (5) | Done, with placeholders | `README.md` §1-§10 in the brief's order; to fill in: `<LIVE_URL>`, `<PASSWORD>`, `<YES/NO>` |
 | AI transcript (5) | Missing | export both sessions + share links |
-| Submission | Missing | admission number for the repo name; commits made after every phase |
+| Submission | Partial | repo `23JE0147_mCaffeine_FDE`; commits after every phase; live URL, transcript export pending |
 | UI in a real browser | Open | `docs/UI_TEST.md` (A-M) for Arjun; the HTTP walkthrough passed 47/47 |
 
 ### Known limitations to list in the README (collected so far)
