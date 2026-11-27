@@ -3,6 +3,7 @@
 Run from the project root:
     .venv/bin/python scripts/init_db.py
     .venv/bin/python scripts/init_db.py --reset --confirm <supabase-project-ref>   # DELETES ALL DATA first
+                                                                                # (tables and stored PDFs)
 
 Reads DATABASE_URL and SEED_PASSWORD from the environment (.env locally) and never prints either.
 Users that already exist are left exactly as they are; to change their password, use --reset.
@@ -17,7 +18,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))  # lets "import app" work when this file is run as a plain script
 
-from app import config, db  # noqa: E402
+from app import config, db, storage  # noqa: E402
 from app.auth import MAX_PASSWORD_BYTES, hash_password  # noqa: E402
 
 SEED_USERS = [
@@ -88,6 +89,13 @@ def main() -> int:
                 (username, hash_password(password), is_creator, is_approver),
             )
             print(f"  {username}: created")
+
+    if args.reset:  # the tables are gone, so their PDFs must go too
+        try:
+            print(f"Reset: removed {storage.delete_all()} PDFs from the storage bucket")
+        except storage.StorageError:
+            print("WARNING: couldn't empty the storage bucket (see the log line above); old PDFs remain",
+                  file=sys.stderr)
     return 0
 
 

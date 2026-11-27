@@ -7,8 +7,11 @@
 - **`DATABASE_URL`:** Project > Connect > **Session pooler** URI (port 5432), with `?sslmode=require` appended.
   - Not the direct `db.<ref>.supabase.co` host: it is IPv6-only and Render can't reach it.
   - Not the transaction pooler (port 6543): it breaks psycopg's prepared statements.
-- **Storage (Phase 2):** a private bucket. Its name goes in `STORAGE_BUCKET`. The service_role key is
-  server-only and never goes in the browser.
+- **Storage:** a private bucket. Its name goes in `STORAGE_BUCKET`.
+  - `SUPABASE_SERVICE_ROLE_KEY` holds the server-only secret key. The new `sb_secret_...` format works with
+    supabase 2.34.1. It never goes to the browser.
+  - Optional extra guard, set on the bucket in the dashboard: a 5 MB file size limit and allowed MIME type
+    `application/pdf`. The app already enforces both itself.
 - **Free projects pause after about a week idle.** Dashboard > Restore project, then wait for `/health` to
   return 200.
 

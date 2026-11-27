@@ -19,3 +19,8 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
 # Required: signs the session cookie. app/main.py refuses to start without it.
 SESSION_SECRET = os.environ.get("SESSION_SECRET", "")
+
+# PDF storage (Supabase Storage). Not required at startup: without them uploads answer 502.
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")  # server-only secret key
+STORAGE_BUCKET = os.environ.get("STORAGE_BUCKET", "")

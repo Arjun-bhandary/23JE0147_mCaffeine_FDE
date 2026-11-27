@@ -11,7 +11,10 @@ every action is logged.
 
 - Python 3.12.7 + FastAPI, one service. Every rule lives in the JSON API under `/api`.
 - UI: static HTML pages + vanilla JS calling `/api` with `fetch`. No templates, no framework, no build step.
-- Postgres on Supabase (free tier), psycopg 3, plain SQL in `db/schema.sql`. No ORM, no migration tool.
+- Postgres on Supabase (free tier, Tokyo), psycopg 3, plain SQL in `db/schema.sql`. No ORM, no migration tool.
+  Connections come from a small pool in `app/db.py`: opening one costs 1-3 s at this distance, reusing one ~0.2 s.
+  The pool has max 4 connections, opens lazily (the app starts with the DB down), checks each connection
+  when it's handed out, and waits at most 5 s, so `/health` answers 503 in about 5 s when the DB is unreachable.
 - PDFs in a private Supabase Storage bucket via the `supabase` client, opened through 60 s signed URLs.
 - Own login: bcrypt hashes + Starlette `SessionMiddleware` (signed cookie holding the user id and
   `session_version`). Logout bumps `session_version`, so it ends that user's sessions everywhere,
@@ -19,15 +22,15 @@ every action is logged.
 - pdfplumber for the text layer. Dates via `datetime.strptime` over a fixed list of day-first formats.
 - Config from `os.environ` (python-dotenv loads `.env` locally only). stdlib logging to stdout.
 - Render free tier, native Python runtime (no Docker).
-- Approved libraries: fastapi, uvicorn, itsdangerous, python-multipart, psycopg[binary], bcrypt, supabase,
-  pdfplumber, python-dotenv; pytest (dev). Anything else: ask first.
+- Approved libraries: fastapi, uvicorn, itsdangerous, python-multipart, psycopg[binary], psycopg-pool, bcrypt,
+  supabase, pdfplumber, python-dotenv; pytest (dev). Anything else: ask first.
 
 ## Layout
 
 ```
 app/main.py         app, error handling, request logging, /health, static mount
 app/config.py       env vars (values never logged)
-app/db.py           connect()
+app/db.py           connect() from a small connection pool
 app/auth.py         login / logout / me, bcrypt, current_user -> 401
 app/permissions.py  EVERY authorization rule (403 / 404 / 409)
 app/pos.py          /api/pos routes: load -> permissions -> SQL + history -> commit
@@ -264,6 +267,9 @@ a fake-data seed with placeholder PDF paths.
   - `--reset` drops every table first (and, from Phase 2, empties the bucket). It only runs if also given
     `--confirm <supabase-project-ref>`, and that ref must match the one in `DATABASE_URL` (pooler user
     `postgres.<ref>`).
+- **`scripts/check_db.py`**: RLS, bcrypt hashes, append-only history and the reject-reason rule (on rolled-back
+  throwaway rows), plus a fingerprint of the users table and schema.
+- **`scripts/smoke_auth.py BASE_URL`**: login / logout / tamper / replay checks over real HTTP.
 - **`scripts/smoke_permissions.py BASE_URL`**:
   - Stdlib only (`urllib`, `http.cookiejar`, `concurrent.futures`). Logs in as the four users with
     `SEED_PASSWORD`.

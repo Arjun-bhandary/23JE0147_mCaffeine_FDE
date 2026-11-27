@@ -2,6 +2,7 @@
 import logging
 import sys
 import uuid
+from contextlib import asynccontextmanager
 
 import psycopg
 from fastapi import FastAPI, Request
@@ -10,7 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import auth, config, db
+from app import auth, config, db, pos
 
 # Everything the app logs goes to stdout (what Render's log viewer shows) with a timestamp.
 logging.basicConfig(
@@ -26,12 +27,19 @@ log = logging.getLogger("app")
 if len(config.SESSION_SECRET) < 32:
     raise RuntimeError("SESSION_SECRET must be set to a random string of at least 32 characters. Not starting.")
 
-app = FastAPI(title="PEP Brands PO tool")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield               # the app runs here
+    db.close_pool()     # on shutdown, close the pooled database connections
+
+
+app = FastAPI(title="PEP Brands PO tool", lifespan=lifespan)
 
 log.info(
-    "Starting (APP_ENV=%s, DATABASE_URL set: %s)",
+    "Starting (APP_ENV=%s, DATABASE_URL set: %s, storage configured: %s)",
     config.APP_ENV,
     "yes" if config.DATABASE_URL else "no",
+    "yes" if config.SUPABASE_URL and config.SUPABASE_SERVICE_ROLE_KEY and config.STORAGE_BUCKET else "no",
 )
 
 
@@ -88,6 +96,7 @@ async def validation_error(request: Request, exc: RequestValidationError):
 # --- Routes ---------------------------------------------------------------------------------------
 
 app.include_router(auth.router)
+app.include_router(pos.router)
 
 
 @app.get("/")

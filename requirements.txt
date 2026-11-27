@@ -4,6 +4,7 @@ uvicorn==0.54.0           # server that runs the FastAPI app
 itsdangerous==2.2.0       # signs the session cookie (needed by Starlette's SessionMiddleware)
 python-multipart==0.0.34  # lets FastAPI read file uploads
 psycopg[binary]==3.3.9    # Postgres driver; the binary extra bundles libpq
+psycopg-pool==3.3.3       # keeps a few database connections open and reuses them
 bcrypt==5.0.0             # password hashing
 supabase==2.34.1          # Supabase client, used only for Storage
 pdfplumber==0.11.11       # reads the PDF text layer

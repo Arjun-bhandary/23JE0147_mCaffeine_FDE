@@ -1,7 +1,7 @@
 """Login, logout, /api/me and current_user.
 
-The two database lookups in app.auth are swapped for an in-memory user table, so these tests never
-touch a database. Everything else (bcrypt, the signed cookie, the routes) is the real code.
+The database functions in app.auth are swapped for an in-memory user table (the `users` fixture in
+conftest.py), so these tests never touch a database. Everything else (bcrypt, the signed cookie, the routes) is the real code.
 """
 import base64
 import json
@@ -10,56 +10,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-import bcrypt
 import pytest
 from fastapi.testclient import TestClient
 
 from app import auth
 from app.main import app
+from conftest import PASSWORD, login
 
 ROOT = Path(__file__).resolve().parent.parent
-PASSWORD = "correct horse battery staple"
-
-
-def make_row(user_id, username, is_creator, is_approver):
-    # rounds=4 keeps the tests fast; checkpw works with any cost.
-    password_hash = bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode()
-    return {"id": user_id, "username": username, "password_hash": password_hash,
-            "is_creator": is_creator, "is_approver": is_approver, "session_version": 0}
-
-
-@pytest.fixture
-def users(monkeypatch):
-    table = {row["username"]: row for row in [
-        make_row(1, "creator1", True, False),
-        make_row(2, "creator2", True, False),
-        make_row(3, "approver1", False, True),
-        make_row(4, "lead1", True, True),
-    ]}
-
-    def by_id(user_id):
-        return next((r for r in table.values() if r["id"] == user_id), None)
-
-    def end_all_sessions(user_id, session_version):  # same rule as the SQL UPDATE
-        row = by_id(user_id)
-        if row and row["session_version"] == session_version:
-            row["session_version"] += 1
-            return True
-        return False
-
-    monkeypatch.setattr(auth, "load_user_by_username", lambda name: table.get(name))
-    monkeypatch.setattr(auth, "load_user_by_id", by_id)
-    monkeypatch.setattr(auth, "end_all_sessions", end_all_sessions)
-    return table
-
-
-@pytest.fixture
-def client():
-    return TestClient(app)  # fresh cookie jar for every test
-
-
-def login(client, username, password=PASSWORD):
-    return client.post("/api/login", json={"username": username, "password": password})
 
 
 @pytest.mark.parametrize("username, roles", [

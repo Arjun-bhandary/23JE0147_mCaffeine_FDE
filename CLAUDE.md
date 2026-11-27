@@ -15,15 +15,16 @@ PO approval tool for the PEP Brands FDE take-home. The full plan is in `docs/PLA
 
 - Python 3.12.7 + FastAPI, one service. Every rule lives in the JSON API under `/api`.
 - UI: static HTML + vanilla JS calling `/api` with `fetch`. No Jinja, no framework, no build step.
-- Postgres on Supabase, psycopg 3, plain SQL in `db/schema.sql`. No ORM, no migration tool.
+- Postgres on Supabase, psycopg 3 with a small `psycopg_pool` pool (max 4, opened lazily, connections checked on
+  checkout) inside `app/db.py`, plain SQL in `db/schema.sql`. No ORM, no migration tool.
 - PDFs in a private Supabase Storage bucket via the `supabase` client, opened through short-lived signed URLs.
 - Own login: bcrypt + Starlette `SessionMiddleware` (signed cookie with the user id + `session_version`;
   logout bumps the version, ending that user's sessions everywhere). No sessions table, no JWT.
 - pdfplumber for the text layer. Dates via `datetime.strptime` over a fixed list of day-first formats (no dateutil).
 - Config from `os.environ` (python-dotenv for local only). stdlib logging to stdout.
 - Render free tier, native Python runtime (no Docker).
-- Approved libraries: fastapi, uvicorn, itsdangerous, python-multipart, psycopg[binary], bcrypt, supabase,
-  pdfplumber, python-dotenv; pytest (dev only).
+- Approved libraries: fastapi, uvicorn, itsdangerous, python-multipart, psycopg[binary], psycopg-pool, bcrypt,
+  supabase, pdfplumber, python-dotenv; pytest (dev only).
 
 ## Non-negotiables
 
