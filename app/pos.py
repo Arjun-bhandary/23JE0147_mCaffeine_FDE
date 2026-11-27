@@ -374,7 +374,12 @@ def create_draft(user: User, filename: str, data: bytes, extraction: dict) -> di
     fails, the INSERTs are rolled back, so there is never a PO without its PDF."""
     header, lines = fit_for_database(extraction)
     method = extraction["extraction_method"]
-    how = "read from its text layer" if method == "text_layer" else f"not readable ({extraction['reason']})"
+    if method == "text_layer":
+        how = "read from its text layer"
+    elif extraction["reason"] == "not_a_po":
+        how = "its text doesn't look like a PO, so nothing was filled in"
+    else:
+        how = f"not readable ({extraction['reason']})"
     key = storage.new_key()
     uploaded = False
     try:

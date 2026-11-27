@@ -12,9 +12,9 @@
   <main>
     <p id="message" class="banner error" hidden></p>
 
-    <section id="mine" hidden>
-      <div class="actions">
-        <h1>My POs</h1>
+    <section id="mine" class="panel" hidden>
+      <div class="page-head">
+        <h1>My POs <span id="mine-count" class="count"></span></h1>
         <a id="upload-link" class="button" href="/upload.html">Upload a PO</a>
       </div>
       <div class="field">
@@ -30,13 +30,17 @@
       <div id="mine-list"></div>
     </section>
 
-    <section id="waiting" hidden>
-      <h1>Waiting for my decision</h1>
+    <section id="waiting" class="panel" hidden>
+      <div class="page-head">
+        <h1>Waiting for my decision <span id="waiting-count" class="count"></span></h1>
+      </div>
       <div id="waiting-list"></div>
     </section>
 
-    <section id="decided" hidden>
-      <h2>Decided</h2>
+    <section id="decided" class="panel" hidden>
+      <div class="page-head">
+        <h2>Decided <span id="decided-count" class="count"></span></h2>
+      </div>
       <div id="decided-list"></div>
     </section>
   </main>

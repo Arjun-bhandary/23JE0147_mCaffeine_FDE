@@ -13,7 +13,7 @@ the step number.
    On Render's free tier the first page can take up to a minute while the service wakes up.
 3. Use two browser windows: a normal one and a private one, so two users can be logged in at once.
 4. Logins: `creator1`, `creator2`, `approver1`, `lead1`. Every password is the `SEED_PASSWORD` value.
-5. Files: `samples/sample_1..4_*.pdf` and `tests/fixtures/fixture_1..4_*.pdf` (regenerate the fixtures with
+5. Files: `samples/sample_1..4_*.pdf` and `tests/fixtures/fixture_1..5_*.pdf` (regenerate the fixtures with
    `.venv/bin/python scripts/make_fixtures.py`).
 
 Throughout:
@@ -31,17 +31,17 @@ Throughout:
 | A1 | Open the app. | You land on the login page. |
 | A2 | Log in as `creator1` with a wrong password. | Red message "Wrong username or password." |
 | A3 | Log in as `nobody` with any password. | The same message, word for word. |
-| A4 | Log in as `creator1` properly. | "My POs" (empty). The top bar shows `creator1 (Creator)` and an "Upload a PO" link. There is no "Waiting for my decision" section. |
+| A4 | Log in as `creator1` properly. | "My POs (0)" with the empty state "No POs yet. Upload your first PO." and an **Upload a PO** button. The dark top bar shows the app name, `creator1` with a "Creator" chip, "Upload a PO" and **Log out**. There is no "Waiting for my decision" section. |
 
 ## B. creator1: a clean digital PO (sample 1)
 
 | # | Do | Expect |
 |---|---|---|
-| B1 | Upload a PO → choose `sample_1_digital.pdf` → Upload and read. | The PO page opens. Blue note "Filled in from the PDF's text layer…". Badges **Draft** and **Read from the PDF**. |
+| B1 | Upload a PO → drag `sample_1_digital.pdf` onto the dashed drop zone (or click it and choose the file) → **Upload and read**. | Before uploading, the zone shows `sample_1_digital.pdf (42 KB)`. While it works, the button reads "Reading the PDF..." and can't be clicked again. Then the PO page opens. Blue note "Filled in from the PDF's text layer…". Badges **Draft** and **Read from the PDF**. |
 | B2 | Check the header. | PO number `PO-2026-001`, date `15-11-2026`, vendor `ABC Industries`, total `₹2,54,200.00`. |
 | B3 | Check the line items. | 5 rows. Row 4 is `MC-027`, "Coffee Body Scrub with Arabica Extract and Walnut Shell 250g" (the wrapped line is joined), qty `150`, `₹210.00`, `₹31,500.00`. No red fields. "The line totals add up to ₹2,54,200.00, which matches the PO total." |
 | B4 | Click **Open original PDF**. | The PDF opens in a new tab. |
-| B5 | Click **Save changes** without changing anything. | Green "Saved." All values unchanged. |
+| B5 | Click **Save changes** without changing anything. | The button reads "Saving..." for a moment, then green "Saved." All values unchanged. |
 | B6 | History table. | One row: you, "Uploaded", "Uploaded sample_1_digital.pdf, read from its text layer", with today's time in IST. |
 | B7 | Back to the list. | PO-2026-001 shown as **Draft**. |
 
@@ -85,7 +85,7 @@ Log in as `creator2` in the private window.
 |---|---|---|
 | F1 | Home. | "My POs" is empty. creator1's POs are not listed. |
 | F2 | Paste creator1's PO page address (e.g. `/po.html?id=1`) into the address bar. | Red "PO not found." (the same answer as for a PO that doesn't exist). |
-| F3 | Upload `sample_4_garbled.pdf`. | Yellow banner "We couldn't read this PDF automatically. Please type the details in.", with the detail that it looks like a scanned page. Badge **Typed in by hand**. All four header fields are empty and red. Under the table: "Line items not checked". |
+| F3 | Upload `sample_4_garbled.pdf`. Then reload the page. | Yellow banner "We couldn't read this PDF automatically. Please type the details in.", with the detail that it looks like a scanned page. After the reload it says "These details weren't filled in from the PDF. Please type them in from the original PDF." Badge **Typed in by hand**. All four header fields are empty and red. Under the table: "Line items not checked". |
 | F4 | **Open original PDF** and type the details from it: PO number `PO-2026-005`, date `22/11/2026`, vendor `Green Leaf Naturals`, total `Rs. 1,91,400.00`. Add 4 lines: `HY-305` Niacinamide Face Toner 150ml, `600`, `88`, `52,800`; `HY-311` Ceramide Moisturiser 50g, `450`, `132`, `59,400`; `MC-042` Coffee Lip Balm 4.5g, `1,200`, `28.50`, `34,200`; `HY-320` Hyaluronic Sheet Mask 25ml, `1,000`, `45`, `45,000`. Then **Save changes**. | Saved. No red. Date `22-11-2026`. The line totals add up to ₹1,91,400.00 and match. |
 | F5 | **Submit for approval**. | Waiting for approval, read-only. |
 
@@ -95,11 +95,11 @@ Log in as `approver1`.
 
 | # | Do | Expect |
 |---|---|---|
-| G1 | Home. | No "My POs" and no upload link. "Waiting for my decision" lists PO-2026-003 (creator1) and PO-2026-005 (creator2), with a "Created by" column. Drafts are not listed. |
+| G1 | Home. | No "My POs" and no upload link. Rows have zebra stripes and highlight on hover; clicking anywhere on a row opens the PO. "Waiting for my decision (2)" lists PO-2026-003 (creator1) and PO-2026-005 (creator2), with a "Created by" column. Drafts are not listed. |
 | G2 | Open PO-2026-003. | Read-only form, a comment box, **Approve** and **Reject**. No Save or Submit. |
 | G3 | Click **Reject** with the comment empty (or only spaces). | Red on the comment box: "A reason is required to reject a PO." Nothing changes. |
 | G4 | Comment `Total was changed from 1,42,500. Confirm with the vendor.` → **Reject** → OK. | "Rejected. The creator can now fix it and resubmit." Badge **Rejected**. |
-| G5 | Open PO-2026-005 → **Approve** → OK (the confirm shows the PO number and ₹1,91,400.00). | "Approved." A green banner "Approved by approver1 on …". Read-only, no buttons. |
+| G5 | Open PO-2026-005 → **Approve** → OK (the confirm shows the PO number and ₹1,91,400.00). | Its banner says "These details were typed in by hand from the original PDF." The button reads "Approving..." for a moment, then "Approved." A green banner "Approved by approver1 on …". Read-only, no buttons. |
 | G6 | Home. | Both POs are now under "Decided". |
 
 ## H. creator1: fix and resubmit after rejection
@@ -118,7 +118,7 @@ Log in as `lead1`.
 
 | # | Do | Expect |
 |---|---|---|
-| I1 | Home. | Both sections: "My POs" (empty) and "Waiting for my decision" (PO-2026-003). The top bar says "Creator and Approver". |
+| I1 | Home. | Both sections: "My POs (0)" with its empty state, and "Waiting for my decision" (PO-2026-003). The top bar's chip says "Creator and Approver". |
 | I2 | Upload `fixture_4_serial_column.pdf`. | `HY/26/0042`, date `05-11-2026`, vendor `Crystal Containers Pvt Ltd`, 2 lines. "Glass Jar 50g Pack of 6", qty `200`, `₹540.00`, `₹1,08,000.00`: the "6" stays in the description. Total `₹1,26,000.00`, no red. |
 | I3 | **Submit for approval**. Then go Home. | HY/26/0042 is in your own "Waiting for my decision" list, with the note "You created this PO, so another approver must decide it." |
 | I4 | Open it. | No Approve or Reject buttons. A note says another approver must decide. |
@@ -134,6 +134,8 @@ As `creator1`:
 | J2 | Upload `fixture_2_purchase_order_no.pdf`. | `PO/2026/118`, date `05-11-2026` (from 05.11.2026), Green Leaf Naturals. Line 2's total is red: "Line 2: 30 x ₹95.00 = ₹2,850.00, but the line total says ₹28,500.00." The quantity was mistyped. The totals still match. |
 | J3 | In J2, change line 2's qty to `300` → Save. | The red goes. **Submit for approval**: it goes to the approvers (used in K). |
 | J4 | Upload `fixture_3_no_lines.pdf`. | `PO-2026-200`, Bright Print Studio, `₹85,000.00`. No rows. Under the table: "Line items not checked" (a warning, not red). **Submit** works. |
+
+| J5 | Upload `fixture_5_not_a_po.pdf` (a CV, not a PO). | Yellow banner: "This PDF's text doesn't look like a purchase order. No PO number, date or total was found. Check you picked the right file, or type the details in." It does **not** say "couldn't read". Badge **Typed in by hand**, all fields empty. |
 
 ## K. Two approvers at once
 
@@ -151,6 +153,15 @@ Use PO/2026/118 from J3: creator1's PO, SUBMITTED, which both approver1 and lead
 |---|---|---|
 | L1 | Click **Log out**. Then press the browser's Back button and reload. | Sent to the login page; the old page's data doesn't load. |
 | L2 | Log in as `creator1` in both windows. Log out in one, then click anything in the other. | The other window is sent to login too: logout ends every session of that user. |
+
+## M0. Layout and keyboard (any page)
+
+| # | Do | Expect |
+|---|---|---|
+| M0.1 | Press Tab repeatedly on the login, list, upload and PO pages. | Every link, button and field shows a clear blue focus ring. On the upload page the whole drop zone gets the ring when its file input is focused. |
+| M0.2 | Make the window about 800 px wide (tablet). | The PO header fields go from two columns to one. The top bar wraps. The line-items table scrolls sideways instead of squashing. |
+| M0.3 | On a PO page, look at the buttons. | They sit together in one bar at the bottom of a card. Submit and Approve are solid blue, Save is outlined, and Reject is red. |
+| M0.4 | Upload a `.txt` file, or a PDF over 5 MB. | A message appears at once ("That isn't a PDF file…" / "That file is 6.0 MB, larger than 5 MB…") and nothing is sent. |
 
 ## M. Quick security look (optional)
 

@@ -293,8 +293,12 @@ a fake-data seed with placeholder PDF paths.
   - at least 80% of them ordinary (ASCII letters, digits, punctuation, or ₹),
   - at least 2 of the PO/Order, Date and Total word groups.
   Otherwise the result is `manual` with every field empty. If an image also covers at least half the page,
-  the reason is "scanned". The user always sees the same simple note: "We couldn't read this PDF
-  automatically. Please type the details in."
+  the reason is "scanned". The user sees the simple note: "We couldn't read this PDF automatically. Please
+  type the details in."
+- **Readable but not a PO** (e.g. a CV) has its own note: "This PDF's text doesn't look like a purchase
+  order…". This applies when there are fewer than 2 anchor words, or none of the fields is found. It is still
+  a manual DRAFT. The reason isn't stored, so a later visit to a manual PO shows a neutral note
+  (`static/app.js`).
 - **Header fields** are found by label regexes over `extract_text()` lines:
   - PO number: `PO Number`, `P.O. #`, `PO No.`, `Order No.`, `Purchase Order No.`. The value is one
     token containing a digit.

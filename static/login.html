@@ -9,8 +9,9 @@
 </head>
 <body data-page="login">
   <main class="narrow">
-    <h1>PEP Brands · Purchase Orders</h1>
     <form id="login-form" class="panel">
+      <h1>PEP Brands · Purchase Orders</h1>
+      <p class="note">Log in to upload, check and approve purchase orders.</p>
       <div class="field">
         <label for="username">Username</label>
         <input id="username" name="username" autocomplete="username" required autofocus>
@@ -20,7 +21,9 @@
         <input id="password" name="password" type="password" autocomplete="current-password" required>
       </div>
       <p id="message" class="banner error" hidden></p>
-      <button type="submit">Log in</button>
+      <div class="action-bar">
+        <button type="submit">Log in</button>
+      </div>
     </form>
   </main>
 </body>

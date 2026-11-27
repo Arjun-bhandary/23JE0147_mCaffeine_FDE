@@ -26,9 +26,10 @@ the PO approves it, or rejects it with a reason. Every action is recorded.
   reviewer uploaded it, that 409 is the duplicate check working.
 - **Our own test POs** are in [`tests/fixtures/`](tests/fixtures) (made by `scripts/make_fixtures.py`). They
   cover `Order No.` and `Purchase Order No.` labels, `15/11/2026` and `05.11.2026`, `Rs. 124500` and
-  `124,500`, `Total Amount`, a wrapped description, a line-maths error, no line items, and a `Sr.` column.
+  `124,500`, `Total Amount`, a wrapped description, a line-maths error, no line items, a `Sr.` column, and a
+  CV (a readable PDF that isn't a PO).
 - **Tests:**
-  - 395 pytest tests, including a 96-case user × status × action matrix;
+  - 403 pytest tests, including a 96-case user × status × action matrix;
   - `scripts/smoke_permissions.py`: 70 cases over real HTTP, including two approvals at the same moment;
   - a click-by-click browser test in [`docs/UI_TEST.md`](docs/UI_TEST.md).
 
@@ -85,6 +86,11 @@ The thresholds are in one place: `app/extract.py:29-43`. A text layer is readabl
 sample_4 has enough text to pass a "how much?" test. It fails because its text doesn't make sense. Its page is
 a full-page image (1653×2338 px), so the reason recorded is "scanned".
 
+Text that is readable but isn't a PO (a CV, a letter) gets a different note: "This PDF's text doesn't look like
+a purchase order…". It gets that note when it has fewer than 2 anchor words, or when no PO field at all can be
+found. A CV can contain "Date of birth" and "Total experience". Either way the result is a manual DRAFT to type
+into.
+
 **How OCR would be added:** only when the gate fails. It needs a Docker deploy with Tesseract, since
 Render's native runtime can't install it. Render each page at 300 dpi (pypdfium2 comes with pdfplumber),
 deskew, OCR, then pass the text through the same gate, parser and checks, marked `extraction_method = ocr`.
@@ -109,7 +115,7 @@ Precedence (the first failing rule wins):
 | 403 | You can see the PO but the action isn't yours: a non-approver deciding, your own PO, an approver editing, a non-creator uploading | `app/permissions.py:66`, `:70`, `:78`, `:54` |
 | 404 | You may not see the PO, or it doesn't exist (the same message) | `app/permissions.py:47` |
 | 409 | Wrong status (edit while SUBMITTED, a second approve); duplicate PO number | `app/permissions.py:72`, `:82`; `app/pos.py:363`; `db/schema.sql:36` |
-| 422 | Unreadable value (each field named), failing checks on submit, blank reject reason | `app/pos.py:253`, `:504`, `:527` |
+| 422 | Unreadable value (each field named), failing checks on submit, blank reject reason | `app/pos.py:253`, `:509`, `:532` |
 
 - **All authorization rules are in `app/permissions.py`**: `check()` at `:61`, and the brief's status table
   as `TRANSITIONS` at `:22`.
@@ -126,10 +132,13 @@ No starter template. **Libraries:** FastAPI, uvicorn, Starlette `SessionMiddlewa
 python-multipart, psycopg 3 with psycopg_pool, bcrypt, supabase (Storage only), pdfplumber and python-dotenv.
 Tests only: pytest and fpdf2.
 
+- **No self sign-up, by design.** Accounts are created by an admin (`scripts/init_db.py`), as an internal
+  tool would do. Open sign-up would let anyone on the internet upload files, or, with a role picker, give
+  themselves approval rights: the very control gap the brief is about.
 - **Real logout.** The signed cookie holds only the user id and `session_version`. Logout increments the
   version (`app/auth.py:75`), so every earlier cookie dies, copies included, on every device.
 - **Atomic decisions.** `SELECT … FOR UPDATE`, then `check()`, then `UPDATE … WHERE status = <checked
-  status>` (`app/pos.py:481`), with the history row in the same transaction. Two simultaneous approves give
+  status>` (`app/pos.py:486`), with the history row in the same transaction. Two simultaneous approves give
   one 200 and one 409.
 - **Money.** `Decimal` / `NUMERIC`, and strings in JSON both ways (FastAPI would send floats). The page only
   formats text (₹1,24,500.00). "Within ₹1" includes ₹1.00.

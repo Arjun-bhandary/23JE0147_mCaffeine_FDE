@@ -73,6 +73,10 @@ EXPECTED = {
                            ("LD-050", "Metal Lid 50g Gold Pack of 6", "200", "90.00", "18000.00")),
         "document_total": "126000.00", "calculated_total": "126000.00", "totals_match": True,
         "extraction_method": "text_layer"},
+    # Not a PO: a CV. Readable text, so not "couldn't read"; nothing filled in, typed in by hand if wanted.
+    "tests/fixtures/fixture_5_not_a_po.pdf": {
+        "po_number": None, "po_date": None, "vendor_name": None, "line_items": [], "document_total": None,
+        "calculated_total": None, "totals_match": None, "extraction_method": "manual"},
 }
 
 # What app/checks.py says about each, afterwards: (field, level) pairs.
@@ -86,6 +90,8 @@ EXPECTED_CHECKS = {
     "tests/fixtures/fixture_2_purchase_order_no.pdf": [("lines.1.line_total", "error")],   # 30 x 95 != 28,500
     "tests/fixtures/fixture_3_no_lines.pdf": [("lines", "warning")],                    # Line items not checked
     "tests/fixtures/fixture_4_serial_column.pdf": [],
+    "tests/fixtures/fixture_5_not_a_po.pdf": [("po_number", "error"), ("po_date", "error"), ("vendor_name", "error"),
+                                              ("document_total", "error"), ("lines", "warning")],
 }
 
 
@@ -112,6 +118,32 @@ def test_sample_4_is_recognised_as_a_scanned_page_with_the_simple_message():
     assert "scanned page" in result["detail"]
 
 
+def test_a_readable_non_po_says_so_instead_of_couldnt_read():
+    """A CV is perfectly readable: it must not be told "We couldn't read this PDF automatically"."""
+    result = extract_file("tests/fixtures/fixture_5_not_a_po.pdf")   # has "Date of birth", "Total experience"
+    assert result["reason"] == "not_a_po" and result["extraction_method"] == "manual"
+    assert result["note"] == ("This PDF's text doesn't look like a purchase order. No PO number, date or total "
+                              "was found. Check you picked the right file, or type the details in.")
+    assert "couldn't read" not in result["note"]
+
+
+def test_readable_text_without_po_words_gets_the_not_a_po_note():
+    """The other way in: real text with fewer than 2 of PO/Order, Date, Total (made on the fly with fpdf2)."""
+    from fpdf import FPDF
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=11)
+    for line in ["Dear Sir, thank you for the meeting last week about the new bottle range.",
+                 "We look forward to working with your team on the samples for the next season."]:
+        pdf.cell(text=line, new_x="LMARGIN", new_y="NEXT")
+    result = extract.extract_po(bytes(pdf.output()))
+    assert (result["reason"], result["note"]) == ("not_a_po", extract.NOT_A_PO_NOTE)
+
+
+def test_unreadable_pdfs_keep_the_couldnt_read_note():
+    assert extract_file("samples/sample_4_garbled.pdf")["note"] == extract.UNREADABLE_NOTE
+
+
 def test_a_file_that_isnt_really_a_pdf_cant_be_opened():
     with pytest.raises(extract.UnreadablePDF):
         extract.extract_po(b"%PDF-1.4\nnot really a pdf at all")
@@ -131,7 +163,8 @@ GARBLE = "×¸÷ ¿«°×¦¶ U«¿¦®¸÷¿°§¯ ×C±¿§¨°¤¤¦ ¶÷¯°
     ("", 1.0, "scanned"),
     ("", 0.0, "no_text"),
     ("Page 1", 0.0, "no_text"),
-    ("Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.", 0.0, "garbled"),  # no PO words
+    ("Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.", 0.0, "not_a_po"),  # real text, no PO words
+    ("Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor.", 1.0, "not_a_po"),  # even over an image
 ])
 def test_unreadable_reason(text, coverage, reason):
     assert extract.unreadable_reason(text, coverage) == reason

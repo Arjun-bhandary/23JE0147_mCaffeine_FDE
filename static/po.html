@@ -10,12 +10,16 @@
 <body data-page="po">
   <header id="topbar"></header>
   <main>
-    <p><a href="/">&larr; Back to the list</a></p>
-    <h1 id="title">Purchase Order</h1>
+    <a class="back" href="/">&larr; Back to the list</a>
+    <div class="page-head">
+      <h1 id="title">Purchase Order</h1>
+      <a id="pdf-link" target="_blank" rel="noopener" hidden>Open original PDF</a>
+    </div>
     <div id="banners"></div>
 
     <div id="po" hidden>
       <form id="po-form" class="panel" novalidate>
+        <h2>PO details</h2>
         <div class="grid">
           <div class="field">
             <label for="po_number">PO number</label>
@@ -36,15 +40,17 @@
         </div>
 
         <h2>Line items</h2>
-        <table id="lines">
-          <thead>
-            <tr>
-              <th>#</th><th>SKU</th><th>Description</th>
-              <th class="number">Qty</th><th class="number">Unit price</th><th class="number">Line total</th><th></th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
+        <div class="table-wrap">
+          <table id="lines">
+            <thead>
+              <tr>
+                <th>#</th><th>SKU</th><th>Description</th>
+                <th class="number">Qty</th><th class="number">Unit price</th><th class="number">Line total</th><th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
         <div id="lines-message"></div>
         <div class="actions">
           <button id="add-line" type="button" class="secondary small">+ Add line</button>
@@ -57,21 +63,23 @@
           <label for="comment">Comment <span class="hint">required if you reject</span></label>
           <textarea id="comment" data-field="reason"></textarea>
         </div>
-        <div class="actions">
+        <div class="action-bar">
           <button id="save" type="button" class="secondary" hidden>Save changes</button>
+          <button id="reject" type="button" class="danger" hidden>Reject</button>
           <button id="submit" type="button" hidden>Submit for approval</button>
           <button id="approve" type="button" hidden>Approve</button>
-          <button id="reject" type="button" class="danger" hidden>Reject</button>
         </div>
       </div>
 
-      <p><a id="pdf-link" target="_blank" rel="noopener">Open original PDF</a></p>
-
-      <h2>History</h2>
-      <table id="history">
-        <thead><tr><th>When (IST)</th><th>Who</th><th>What</th><th>Remark</th></tr></thead>
-        <tbody></tbody>
-      </table>
+      <section class="panel">
+        <h2>History</h2>
+        <div class="table-wrap">
+          <table id="history">
+            <thead><tr><th>When (IST)</th><th>Who</th><th>What</th><th>Remark</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
     </div>
   </main>
 </body>

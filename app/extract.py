@@ -54,6 +54,9 @@ ANCHORS = (
 )
 
 UNREADABLE_NOTE = "We couldn't read this PDF automatically. Please type the details in."
+# Readable text that isn't a PO (a CV, a letter): saying "couldn't read" would be untrue.
+NOT_A_PO_NOTE = ("This PDF's text doesn't look like a purchase order. No PO number, date or total was found. "
+                 "Check you picked the right file, or type the details in.")
 READ_NOTE = "Filled in from the PDF's text layer. Please check every value before submitting."
 REASONS = {
     "scanned": "It looks like a scanned page: the PDF is a picture of the PO, so its text can't be read "
@@ -130,12 +133,13 @@ def read_text(data: bytes) -> tuple[str, float]:
 
 
 def unreadable_reason(text: str, image_coverage: float) -> str | None:
-    """None if the text layer looks like a real PO's text; otherwise 'scanned', 'garbled' or 'no_text'."""
+    """None if the text layer looks like a real PO's text. Otherwise why not:
+    'not_a_po' (real text, but not a PO's words), or 'scanned', 'garbled', 'no_text' (no usable text)."""
     visible = [c for c in text if not c.isspace()]
     ordinary_share = sum(c in ORDINARY_CHARS for c in visible) / len(visible) if visible else 0.0
     anchors = sum(1 for pattern in ANCHORS if pattern.search(text))
-    if len(visible) >= MIN_TEXT_CHARS and ordinary_share >= MIN_SENSIBLE_SHARE and anchors >= MIN_ANCHOR_WORDS:
-        return None
+    if len(visible) >= MIN_TEXT_CHARS and ordinary_share >= MIN_SENSIBLE_SHARE:
+        return None if anchors >= MIN_ANCHOR_WORDS else "not_a_po"
     if image_coverage >= SCAN_IMAGE_COVERAGE:
         return "scanned"
     return "no_text" if len(visible) < MIN_TEXT_CHARS else "garbled"
@@ -271,15 +275,25 @@ def extract_po(data: bytes) -> dict:
     text, image_coverage = read_text(data)
     reason = unreadable_reason(text, image_coverage)
     if reason:
-        return {**EMPTY, "line_items": [], "extraction_method": "manual", "reason": reason,
-                "note": UNREADABLE_NOTE, "detail": REASONS[reason]}
+        return manual(reason)
 
     found = parse_po_text(text)
+    if all(found[key] is None for key, _ in FIELD_NAMES) and not found["line_items"]:
+        # The PO words were there (a CV has "Date of birth", "Total experience"), but not one field was
+        # found: this is not a PO either, and "Filled in from the PDF" would be untrue.
+        return manual("not_a_po")
     missing = [label for key, label in FIELD_NAMES if found[key] is None]
     if not found["line_items"]:
         missing.append("line items")
     detail = f"Couldn't find: {', '.join(missing)}." if missing else None
     return {**found, "extraction_method": "text_layer", "reason": None, "note": READ_NOTE, "detail": detail}
+
+
+def manual(reason: str) -> dict:
+    """A blank result for the user to type in, with the note that says why."""
+    note = NOT_A_PO_NOTE if reason == "not_a_po" else UNREADABLE_NOTE
+    return {**EMPTY, "line_items": [], "extraction_method": "manual", "reason": reason, "note": note,
+            "detail": REASONS.get(reason)}
 
 
 def as_json(result: dict) -> dict:

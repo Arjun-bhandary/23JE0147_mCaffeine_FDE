@@ -10,19 +10,24 @@
 <body data-page="upload">
   <header id="topbar"></header>
   <main>
-    <h1>Upload a PO</h1>
-    <p id="message" class="banner error" hidden></p>
+    <a class="back" href="/">&larr; Back to the list</a>
     <form id="upload-form" class="panel">
-      <div class="field">
-        <label for="file">PO file <span class="hint">PDF only, up to 5 MB</span></label>
-        <input id="file" name="file" type="file" accept=".pdf,application/pdf" required>
-      </div>
+      <div class="page-head"><h1>Upload a PO</h1></div>
+      <p id="message" class="banner error" hidden></p>
+
+      <label id="drop-zone" class="drop-zone" for="file">
+        <span class="big">Drop the PO PDF here, or click to choose a file</span>
+        <span class="hint">PDF only, up to 5 MB</span>
+        <span id="file-info">No file chosen yet.</span>
+        <input id="file" name="file" type="file" accept=".pdf,application/pdf" class="visually-hidden">
+      </label>
+
       <p class="note">We read the PO number, date, vendor, line items and total from the PDF for you.
         You can check and correct everything on the next page before submitting it for approval.</p>
       <p id="status" class="banner info" hidden></p>
-      <div class="actions">
-        <button type="submit">Upload and read</button>
+      <div class="action-bar">
         <a href="/">Cancel</a>
+        <button type="submit">Upload and read</button>
       </div>
     </form>
   </main>

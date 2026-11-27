@@ -73,6 +73,20 @@ FIXTURES = {
         ],
         "footer": [("Grand Total :", "Rs.1,26,000")],
     },
+    # Not a PO at all: a CV, a normal digital PDF with perfectly readable text. It has "Date of birth" and
+    # "Total experience", so it even passes the 2-anchor-word test, but no PO field can be found in it.
+    "fixture_5_not_a_po.pdf": {
+        "title": "CURRICULUM VITAE - PRIYA NAIR",
+        "body": ["Packaging engineer, Pune. priya.nair@example.com",
+                 "Date of birth: 14 March 1994",
+                 "Total experience: 7 years",
+                 "2021 - now: Senior packaging engineer, a personal care brand.",
+                 "Led the move to recycled PET bottles across three product lines.",
+                 "2017 - 2021: Packaging engineer, a contract manufacturer.",
+                 "Education: B.Tech in Polymer Engineering, 2016.",
+                 "Skills: material testing, supplier audits, label artwork review."],
+        "signature": False,
+    },
 }
 
 
@@ -91,10 +105,10 @@ def build(spec: dict) -> FPDF:
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 14)
     pdf.set_xy(15, 15)
-    pdf.cell(text="PEP BRANDS - PURCHASE ORDER")
+    pdf.cell(text=spec.get("title", "PEP BRANDS - PURCHASE ORDER"))
 
     y = 30
-    for left, right in spec["header"]:
+    for left, right in spec.get("header", []):
         put(pdf, 15, y, left)
         put(pdf, 195, y, right, right=True)
         y += 7
@@ -129,11 +143,12 @@ def build(spec: dict) -> FPDF:
             y += ROW_HEIGHT
 
     y += 4
-    for label, value in spec["footer"]:
+    for label, value in spec.get("footer", []):
         put(pdf, 130, y, label, bold=True)
         put(pdf, AMOUNT_RIGHT, y, value, right=True, bold=True)
         y += 7
-    put(pdf, 15, y + 15, "Authorised Signatory: ____________________")
+    if spec.get("signature", True):
+        put(pdf, 15, y + 15, "Authorised Signatory: ____________________")
     return pdf
 
 

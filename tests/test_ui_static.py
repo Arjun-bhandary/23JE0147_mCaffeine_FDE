@@ -114,7 +114,8 @@ def test_login_only_returns_to_pages_of_this_site(search, target):
 def test_every_element_id_app_js_looks_up_exists_in_a_page():
     html = " ".join((STATIC / page).read_text() for page in PAGES)
     ids_in_html = set(re.findall(r'\bid="([^"]+)"', html))
-    used = set(re.findall(r'byId\("([^"]+)"\)', APP_JS_CODE)) | set(re.findall(r'showMessage\("([^"]+)"', APP_JS_CODE))
+    used = (set(re.findall(r'byId\("([^"]+)"\)', APP_JS_CODE)) | set(re.findall(r'showMessage\("([^"]+)"', APP_JS_CODE))
+            | set(re.findall(r'setCount\("([^"]+)"', APP_JS_CODE)))
     assert used and used <= ids_in_html, sorted(used - ids_in_html)
 
 
@@ -122,3 +123,16 @@ def test_the_po_form_has_a_field_for_every_header_name_the_checks_use():
     po_html = (STATIC / "po.html").read_text()
     fields = set(re.findall(r'data-field="([^"]+)"', po_html))
     assert {"po_number", "po_date", "vendor_name", "document_total", "reason"} <= fields
+
+
+@needs_node
+def test_file_sizes_are_shown_without_float_formatting():
+    assert run_js("[formatBytes(300), formatBytes(48213), formatBytes(2411724), formatBytes(5 * 1024 * 1024)]") == \
+        ["1 KB", "47 KB", "2.3 MB", "5.0 MB"]
+
+
+def test_upload_page_has_a_drop_zone_around_a_real_file_input():
+    html = (STATIC / "upload.html").read_text()
+    zone = re.search(r'<label id="drop-zone"[^>]*for="file"[^>]*>(.*?)</label>', html, re.S)
+    assert zone and 'type="file"' in zone.group(1) and 'id="file-info"' in zone.group(1)
+    assert "up to 5 MB" in zone.group(1)

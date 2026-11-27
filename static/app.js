@@ -111,6 +111,29 @@ function banner(kind, title, detail) {
     detail ? el("strong", {}, title) : title, detail || null);
 }
 
+/**
+ * While `work` runs, the button is disabled and says what is happening ("Saving..."), so a slow request
+ * (reading a PDF on Render takes a few seconds) can't be clicked twice.
+ */
+async function busy(button, label, work) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = label;
+  try {
+    return await work();
+  } finally {
+    button.disabled = false;
+    if (button.textContent === label) button.textContent = original;
+  }
+}
+
+/** 2411724 -> "2.3 MB"; 48213 -> "48 KB". Integer maths only; it is just for display. */
+function formatBytes(bytes) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  const tenths = Math.round((bytes * 10) / (1024 * 1024));
+  return `${Math.floor(tenths / 10)}.${tenths % 10} MB`;
+}
+
 function showMessage(id, text) {
   const box = byId(id);
   box.textContent = text;
@@ -200,7 +223,7 @@ async function startPage() {
     el("a", { href: "/", class: "brand" }, "PEP Brands · Purchase Orders"),
     el("a", { href: "/" }, "PO list"),
     me.isCreator ? el("a", { href: "/upload.html" }, "Upload a PO") : null,
-    el("span", { class: "who" }, `${me.username} (${roleLabel(me)})`),
+    el("span", { class: "who" }, me.username, el("span", { class: "role" }, roleLabel(me))),
     el("button", { type: "button", onclick: logout }, "Log out"),
   );
   return me;
@@ -226,14 +249,12 @@ async function loginPage() {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     showMessage("message", "");
-    const button = form.querySelector("button");
-    button.disabled = true;
     try {
-      await api("POST", "/api/login", { username: form.username.value, password: form.password.value });
+      await busy(form.querySelector("button"), "Logging in...", () =>
+        api("POST", "/api/login", { username: form.username.value, password: form.password.value }));
       location.replace(safeNext());
     } catch (error) {
       showMessage("message", error.message);
-      button.disabled = false;
     }
   });
 }
@@ -244,14 +265,25 @@ function poUrl(id) {
   return `/po.html?id=${encodeURIComponent(id)}`;
 }
 
-/** A table of POs. In the approval queue, a PO the viewer created gets a note instead of a decision. */
-function poTable(pos, me, { showCreator = false, queue = false } = {}) {
-  if (!pos.length) return el("p", { class: "panel empty" }, "Nothing here.");
+/** What a list shows when it has nothing in it: what is missing, and what to do about it. */
+function emptyState(text, action) {
+  return el("div", { class: "empty-state" }, el("p", {}, text), action || null);
+}
+
+/**
+ * A table of POs. The whole row opens the PO; the PO number stays a real link for keyboard users.
+ * In the approval queue, a PO the viewer created gets a note instead of a decision.
+ */
+function poTable(pos, me, { showCreator = false, queue = false, empty = "Nothing here." } = {}) {
+  if (!pos.length) return typeof empty === "string" ? emptyState(empty) : empty;
   const head = el("tr", {},
     el("th", {}, "PO number"), el("th", {}, "Vendor"), el("th", {}, "PO date"),
     el("th", { class: "number" }, "PO total"), el("th", {}, "Status"),
     showCreator ? el("th", {}, "Created by") : null, el("th", {}, "Last change (IST)"));
-  const rows = pos.map((po) => el("tr", {},
+  const open = (event, po) => {
+    if (!event.target.closest("a")) location.href = poUrl(po.id);
+  };
+  const rows = pos.map((po) => el("tr", { class: "clickable", onclick: (event) => open(event, po) },
     el("td", {}, el("a", { href: poUrl(po.id) }, po.po_number || "(no number yet)")),
     el("td", {}, po.vendor_name || "-"),
     el("td", {}, formatDate(po.po_date) || "-"),
@@ -262,7 +294,11 @@ function poTable(pos, me, { showCreator = false, queue = false } = {}) {
         : null),
     showCreator ? el("td", {}, po.created_by_username) : null,
     el("td", {}, formatWhen(po.updated_at))));
-  return el("table", {}, el("thead", {}, head), el("tbody", {}, rows));
+  return el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), el("tbody", {}, rows)));
+}
+
+function setCount(id, count) {
+  byId(id).textContent = `(${count})`;
 }
 
 async function homePage() {
@@ -278,8 +314,15 @@ async function homePage() {
   if (me.isCreator) {
     const mine = pos.filter((po) => po.created_by === me.id);
     const filter = byId("status-filter");
-    const draw = () => byId("mine-list").replaceChildren(
-      poTable(mine.filter((po) => !filter.value || po.status === filter.value), me));
+    const draw = () => {
+      const shown = mine.filter((po) => !filter.value || po.status === filter.value);
+      setCount("mine-count", shown.length);
+      byId("mine-list").replaceChildren(poTable(shown, me, {
+        empty: mine.length
+          ? "No POs with this status."
+          : emptyState("No POs yet. Upload your first PO.", el("a", { class: "button", href: "/upload.html" }, "Upload a PO")),
+      }));
+    };
     filter.addEventListener("change", draw);
     draw();
     byId("mine").hidden = false;
@@ -287,8 +330,12 @@ async function homePage() {
   if (me.isApprover) {
     const waiting = pos.filter((po) => po.status === "SUBMITTED");
     const decided = pos.filter((po) => po.status === "APPROVED" || po.status === "REJECTED");
-    byId("waiting-list").replaceChildren(poTable(waiting, me, { showCreator: true, queue: true }));
-    byId("decided-list").replaceChildren(poTable(decided, me, { showCreator: true }));
+    setCount("waiting-count", waiting.length);
+    setCount("decided-count", decided.length);
+    byId("waiting-list").replaceChildren(poTable(waiting, me, {
+      showCreator: true, queue: true, empty: "Nothing is waiting for your decision.",
+    }));
+    byId("decided-list").replaceChildren(poTable(decided, me, { showCreator: true, empty: "No decided POs yet." }));
     byId("waiting").hidden = false;
     byId("decided").hidden = false;
   }
@@ -306,20 +353,51 @@ async function uploadPage() {
     showMessage("message", "Only creators can upload POs.");
     return;
   }
+  const input = byId("file");
+  const zone = byId("drop-zone");
+
+  // Show which file is chosen, and its size, before anything is sent.
+  const showChosen = () => {
+    const file = input.files[0];
+    byId("file-info").textContent = file ? `${file.name} (${formatBytes(file.size)})` : "No file chosen yet.";
+    zone.classList.toggle("has-file", Boolean(file));
+    showMessage("message", "");
+  };
+  input.addEventListener("change", showChosen);
+
+  // Drag and drop onto the zone puts the file into the same file input.
+  for (const name of ["dragenter", "dragover"]) {
+    zone.addEventListener(name, (event) => { event.preventDefault(); zone.classList.add("dragover"); });
+  }
+  for (const name of ["dragleave", "drop"]) zone.addEventListener(name, () => zone.classList.remove("dragover"));
+  zone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    if (event.dataTransfer.files.length) {
+      input.files = event.dataTransfer.files;
+      showChosen();
+    }
+  });
+  // A file dropped next to the zone must not make the browser leave the page to open it.
+  window.addEventListener("dragover", (event) => event.preventDefault());
+  window.addEventListener("drop", (event) => event.preventDefault());
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     showMessage("message", "");
-    const file = byId("file").files[0];
+    const file = input.files[0];
     if (!file) return showMessage("message", "Choose a PDF file first.");
-    if (file.size > MAX_PDF_BYTES) return showMessage("message", "That file is larger than 5 MB. Please choose a smaller PDF.");
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
+      return showMessage("message", "That isn't a PDF file. Please choose the PO as a PDF.");
+    }
+    if (file.size > MAX_PDF_BYTES) {
+      return showMessage("message", `That file is ${formatBytes(file.size)}, larger than 5 MB. Please choose a smaller PDF.`);
+    }
 
-    const button = form.querySelector("button");
-    button.disabled = true;
     showMessage("status", "Uploading and reading the PDF. This can take a few seconds...");
     const body = new FormData();
     body.append("file", file);
     try {
-      const po = await api("POST", "/api/pos", body);
+      const po = await busy(form.querySelector("button"), "Reading the PDF...", () => api("POST", "/api/pos", body));
       sessionStorage.setItem(`upload-note-${po.id}`, JSON.stringify({ note: po.extraction_note, detail: po.extraction_detail }));
       location.href = poUrl(po.id);
     } catch (error) {
@@ -327,7 +405,6 @@ async function uploadPage() {
       showMessage("message", error.status === 409
         ? `${error.message} This PO is already in the system (perhaps an earlier or signed copy), so nothing was saved.`
         : error.message);
-      button.disabled = false;
     }
   });
 }
@@ -342,7 +419,10 @@ const LINE_COLUMNS = [
   { key: "unit_price", label: "Unit price", number: true, format: formatMoney },
   { key: "line_total", label: "Line total", number: true, format: formatMoney },
 ];
-const MANUAL_NOTE = "We couldn't read this PDF automatically. Please type the details in.";
+// Shown for a manual PO when the upload's own note ("couldn't read", "doesn't look like a PO") is gone:
+// the reason isn't stored, so these say only what is true in every case.
+const MANUAL_EDIT_NOTE = "These details weren't filled in from the PDF. Please type them in from the original PDF.";
+const MANUAL_READONLY_NOTE = "These details were typed in by hand from the original PDF.";
 const current = { me: null, po: null, busy: false };
 
 function poPath() {
@@ -368,13 +448,26 @@ async function poPage() {
   }
   byId("po-form").addEventListener("submit", (event) => event.preventDefault()); // Enter must not reload
   byId("add-line").addEventListener("click", () => {
-    byId("lines").tBodies[0].append(lineRow({}, true));
+    const body = byId("lines").tBodies[0];
+    body.querySelectorAll(".empty-row").forEach((row) => row.remove());
+    body.append(lineRow({}, true));
     numberLines();
   });
-  byId("save").addEventListener("click", () => run(save));
-  byId("submit").addEventListener("click", () => run(submit));
-  byId("approve").addEventListener("click", () => run(approve));
-  byId("reject").addEventListener("click", () => run(reject));
+  byId("save").addEventListener("click", () => run(save, byId("save"), "Saving..."));
+  byId("submit").addEventListener("click", () => run(submit, byId("submit"), "Submitting..."));
+  byId("approve").addEventListener("click", () => {
+    if (!window.confirm(`Approve PO ${current.po.po_number} for ${formatMoney(current.po.document_total)}?`)) return;
+    run(approve, byId("approve"), "Approving...");
+  });
+  byId("reject").addEventListener("click", () => {
+    if (!byId("comment").value.trim()) { // the server refuses this too; saying so here saves a round trip
+      showFailure(new ApiError(422, "Please say why you are rejecting this PO.",
+        [{ field: "reason", level: "error", message: "A reason is required to reject a PO." }]));
+      return;
+    }
+    if (!window.confirm(`Reject PO ${current.po.po_number}?`)) return;
+    run(reject, byId("reject"), "Rejecting...");
+  });
   renderPo();
 }
 
@@ -405,8 +498,9 @@ function renderPo(flash) {
   if (flash) banners.push(banner(flash.kind, flash.text));
   const upload = takeUploadNote(po.id);
   if (po.extraction_method === "manual") {
-    banners.push(banner("warning", editable ? MANUAL_NOTE : "This PDF couldn't be read automatically, so its details were typed in by hand.",
-      upload && upload.detail));
+    banners.push(upload
+      ? banner("warning", upload.note, upload.detail) // right after upload: why nothing was filled in
+      : banner("warning", editable ? MANUAL_EDIT_NOTE : MANUAL_READONLY_NOTE));
   } else if (upload) {
     banners.push(banner("info", upload.note, upload.detail));
   }
@@ -437,7 +531,10 @@ function renderPo(flash) {
   }
   const body = byId("lines").tBodies[0];
   body.replaceChildren(...po.lines.map((line) => lineRow(line, editable)));
-  if (!po.lines.length && !editable) body.append(el("tr", {}, el("td", { colspan: "7", class: "empty" }, "No line items.")));
+  if (!po.lines.length) {
+    body.append(el("tr", { class: "empty-row" }, el("td", { colspan: "7", class: "empty" },
+      editable ? "No line items yet. Use \"+ Add line\" to add them." : "No line items.")));
+  }
   numberLines();
   byId("add-line").hidden = !editable;
   byId("totals").textContent = po.totals_match === null
@@ -456,6 +553,7 @@ function renderPo(flash) {
   byId("actions").hidden = !po.allowed_actions.length;
 
   byId("pdf-link").href = `${poPath()}/pdf`;
+  byId("pdf-link").hidden = false;
   byId("history").tBodies[0].replaceChildren(...po.history.map((entry) => el("tr", {},
     el("td", {}, formatWhen(entry.at)),
     el("td", {}, entry.actor),
@@ -516,22 +614,30 @@ function collectBody() {
 }
 
 /** Run one action at a time with the buttons disabled, and show any failure next to the fields. */
-async function run(action) {
+/** Show a failure at the top of the page, and on the fields it names. */
+function showFailure(error) {
+  if (error.status === 401) return; // already on the way to the login page
+  byId("banners").prepend(banner("error", error.message));
+  if (error.issues.length) showIssues(error.issues);
+  byId("banners").scrollIntoView({ behavior: "smooth" });
+}
+
+/**
+ * Run one action at a time: every button is disabled meanwhile, and the clicked one says what is
+ * happening ("Saving..."), so nothing can be clicked twice.
+ */
+async function run(action, button, busyLabel) {
   if (current.busy) return;
   current.busy = true;
-  const buttons = document.querySelectorAll("#actions button, #po-form button");
-  buttons.forEach((button) => { button.disabled = true; });
+  const others = [...document.querySelectorAll("#actions button, #po-form button")].filter((b) => b !== button);
+  others.forEach((b) => { b.disabled = true; });
   try {
-    await action();
+    await busy(button, busyLabel, action);
   } catch (error) {
-    if (error.status !== 401) {
-      byId("banners").prepend(banner("error", error.message));
-      if (error.issues.length) showIssues(error.issues);
-      byId("banners").scrollIntoView({ behavior: "smooth" });
-    }
+    showFailure(error);
   } finally {
     current.busy = false;
-    buttons.forEach((button) => { button.disabled = false; });
+    others.forEach((b) => { b.disabled = false; });
   }
 }
 
@@ -577,19 +683,11 @@ async function decide(action, payload, doneText) {
 }
 
 async function approve() {
-  const total = formatMoney(current.po.document_total);
-  if (!window.confirm(`Approve PO ${current.po.po_number} for ${total}?`)) return;
   await decide("approve", { remark: byId("comment").value }, "Approved.");
 }
 
 async function reject() {
-  const reason = byId("comment").value;
-  if (!reason.trim()) { // the server refuses this too; saying so here saves a round trip
-    throw new ApiError(422, "Please say why you are rejecting this PO.",
-      [{ field: "reason", level: "error", message: "A reason is required to reject a PO." }]);
-  }
-  if (!window.confirm(`Reject PO ${current.po.po_number}?`)) return;
-  await decide("reject", { reason }, "Rejected. The creator can now fix it and resubmit.");
+  await decide("reject", { reason: byId("comment").value }, "Rejected. The creator can now fix it and resubmit.");
 }
 
 /* ============================================================== Start the right page */
