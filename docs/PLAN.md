@@ -49,32 +49,32 @@ tests/
 ### Core A (25)
 - [ ] **Login (4):** username + password, bcrypt. Seed four users: creator1, creator2 (Creator), approver1
   (Approver), lead1 (Creator + Approver). Logins in the README.
-- [ ] **Server-side role and own-data checks (9):**
+- [x] **Server-side role and own-data checks (9):**
   - No session -> 401.
   - Anyone who isn't an Approver gets 403 on approve/reject.
   - Nobody can approve or reject a PO they created.
   - A Creator can list, open, edit and submit only their own POs. Someone else's PO by id -> 404.
   - Approvers see SUBMITTED POs from all creators and never edit them.
-- [ ] **Status flow (8):**
+- [x] **Status flow (8):**
   - DRAFT -> SUBMITTED -> APPROVED or REJECTED; REJECTED -> SUBMITTED on resubmit.
   - Edits are allowed only in DRAFT or REJECTED. After a rejection the same PO is fixed and resubmitted,
     not uploaded again. APPROVED is final.
   - A second approve -> 409. A reject needs a non-empty reason.
   - The decision is atomic (row lock).
-- [ ] **History (4):** one entry per submit, resubmit, approve and reject: who, action, server time, remark.
+- [x] **History (4):** one entry per submit, resubmit, approve and reject: who, action, server time, remark.
   Shown on the PO page. Append-only.
 
 ### Core B (20)
 - [ ] **Public URL + hosted DB (6):** Render + Supabase Postgres. `UNIQUE (po_number)` in the database.
-- [ ] **Object storage (4):** PDFs in Supabase Storage, not on the server's disk. The PDF reopens from the
+- [x] **Object storage (4):** PDFs in Supabase Storage, not on the server's disk. The PDF reopens from the
   PO page. Private bucket + signed URLs (bonus).
-- [ ] **Health, errors, logs (4):** `/health` returns 200 only when the DB answers, 503 otherwise. Users
+- [x] **Health, errors, logs (4):** `/health` returns 200 only when the DB answers, 503 otherwise. Users
   never see a stack trace. Errors are logged with a timestamp, message and error id to stdout (Render logs).
-- [ ] **Secrets (2):** env vars only. `.env.example` has names only. Clean git history.
+- [x] **Secrets (2):** env vars only. `.env.example` has names only. Clean git history.
 - [ ] **Request journey (4):** README: browser -> API -> storage -> DB -> response, plus a diagram.
 
 ### Part 1 (15)
-- [ ] **L1 (8):**
+- [x] **L1 (8):**
   - Upload one PDF of up to 5 MB and read the text layer for PO number, date, vendor and PO total.
   - Show an editable form. Save and show `extraction_method`.
   - If the PDF is a scan or has a garbled text layer, show "can't be read automatically" and leave the
@@ -88,11 +88,11 @@ tests/
     - Duplicates are stopped by the DB unique constraint, with a message that doesn't reveal whose PO it is.
   - Failed fields are highlighted. The checks run again on submit and block it.
   - The extracted PO is created as a DRAFT.
-- [ ] **L2 (7):** SKU, description, quantity, unit price and line total for every row, in an editable table.
+- [x] **L2 (7):** SKU, description, quantity, unit price and line total for every row, in an editable table.
   Wrapped descriptions are joined.
 - [ ] Messiness: dates `15-11-2026`, `15/11/2026`, `15.11.2026`, `15 Nov 2026`. Labels `PO Number`,
   `Order No.`, `P.O. #`, `Purchase Order No.`. Everything else goes in the README.
-- [ ] **Acceptance tests on the samples:**
+- [x] **Acceptance tests on the samples:**
   - **S1:** PO-2026-001, 15-11-2026, ABC Industries, 5 lines. MC-027's description wraps onto a second line.
     Total ₹2,54,200.00. All checks pass.
   - **S2:** `P.O. #`, `20.11.2026`, `INR` prefix, PO-2026-003. The lines add to 1,24,500 but the printed total
@@ -387,3 +387,45 @@ a fake-data seed with placeholder PDF paths.
     - Without `DATABASE_URL` the app still starts, and `/health` reports 503 (that's the point).
     - Without `SESSION_SECRET` it refuses to start. A random fallback would silently log everyone out on
       every restart.
+
+## 7. Status at the end of Phase 6 (local; Render not deployed yet)
+
+Done = built and verified locally. Partial = some of it still waits for Render or the README. Missing = not
+started. "smoke:" means a case in `scripts/smoke_permissions.py` (70/70 on a fresh DB).
+
+| Item | Status | Evidence |
+|---|---|---|
+| A Login (4) | Partial | bcrypt `app/auth.py:47`; same 401 for unknown user and wrong password `app/auth.py:22` and `:30`; 4 users `scripts/init_db.py:24`; `$2b$12$` in `check_db.py`; `test_auth.py` (22 tests); `smoke_auth.py` 12/12. **Logins not yet in the README.** |
+| A Role / own-data checks (9) | Done | `app/permissions.py:61` `check()`, approver first `:66`, own PO `:69`, visibility `:37`/`:42`; `test_permissions.py::test_matrix` (96 cases); smoke: creator2 GET/PUT/submit 404, creator2 approves 403, lead1 own 403, approver1 approves DRAFT 404 |
+| A Status flow (8) | Done | `TRANSITIONS` `app/permissions.py:22`, `EDITABLE` `:27`; row lock `app/pos.py:57`, status guard `app/pos.py:481`; smoke: approve again 409, approver1 + lead1 approve at once [200, 409], PUT on SUBMITTED/APPROVED 409, reject `'   '` 422; DB CHECK `db/schema.sql:72` |
+| A History (4) | Done | `record_transition` `app/pos.py:476`; append-only trigger `db/schema.sql:88` (check_db: UPDATE/DELETE/TRUNCATE refused); shown on the PO page `static/app.js:459`; smoke: "history: actions in order / who did each / reject reason kept" |
+| B Public URL + hosted DB (6) | Partial | Supabase Postgres (check_db 16/16), `UNIQUE (po_number)` `db/schema.sql:36`. **No public URL yet: Render not deployed.** |
+| B Object storage (4) | Done | private bucket, random keys `app/storage.py:47`, 60 s signed URLs `:16`/`:56`, link after the permission check `app/pos.py:437`; Phase 2 evidence: public URL denied, expired link refused, storage failure leaves no row |
+| B Health, errors, logs (4) | Done locally | `/health` `app/main.py:139` (503 in 5.0 s with the DB down); friendly 500 + error id `:79`; DB-down 503 `:106`; timestamped stdout `:24`; one line per request `:90`; `test_phase0.py`, `test_hardening.py`. **Render log viewer not yet seen.** |
+| B Secrets (2) | Done | env only (`app/config.py`); names only `.env.example:8`; `.gitignore:2`; full-history audit: no `.env`, no real key or connection string. **Render env vars still to set.** |
+| B Request journey in README (4) | Missing | Phase 7 |
+| P1 L1 (8) | Done | `app/extract.py` (gate `:29`/`:132`, labels `:154`); DRAFT + method `app/pos.py:371`; checks `app/checks.py:30` (tolerance `:15`, warning `:16`); money `app/parse.py:43`; field highlights `static/app.js:495`; submit re-checks `app/pos.py:495`; duplicate 409 `app/pos.py:363` |
+| P1 L2 (7) | Done | `find_line_items` `app/extract.py:233`, continuation `:223`; editable table `static/po.html:39`; `test_extract.py::test_extracted_values` (MC-027 joined) |
+| P1 Messiness | Done (README list pending) | `DATE_FORMATS` `app/parse.py:60`; `test_extract.py::test_po_number_labels` / `test_date_labels` / `test_total_labels`; 4 fixtures |
+| P1 Acceptance S1-S4 | Done | `test_extract.py::test_extracted_values` + `test_checks_on_extracted_values`; Phase 4 HTTP: S3 409, nothing stored |
+| P1 OCR (optional) | Not attempted, by decision | README explanation pending |
+| README (5) | Missing | Phase 7 |
+| AI transcript (5) | Missing | export both sessions + share links |
+| Submission | Missing | admission number for the repo name; commits made after every phase |
+| UI in a real browser | Open | `docs/UI_TEST.md` (A-M) for Arjun; the HTTP walkthrough passed 47/47 |
+
+### Known limitations to list in the README (collected so far)
+
+- **PDF link after the session expires.** "Open original PDF" is a plain link. If the session has expired, the
+  new tab shows `{"error":"Please log in."}` instead of the login page.
+- **Extraction:**
+  - A two-word right-hand label (`Payment Terms :`) leaves its first word in the vendor value.
+  - SKUs must start with letters and contain a digit.
+  - Totals that include tax or discounts fail the PO-maths check.
+  - x positions are the next step for all of these.
+- **No OCR:** scanned PDFs are typed in by hand.
+- **Draining refused uploads:** up to 5 MB of a refused upload is read and discarded. A client that sends more
+  than that can still see a connection reset (the upload page refuses files over 5 MB before sending).
+- **Free tiers:** Render sleeps when idle, so the first request takes about 60 s. Supabase pauses after a week
+  idle. The database is in Tokyo, so the first connection is slow.
+- **Shared PO numbers:** the first reviewer to upload sample 1 uses up PO-2026-001, so later reviewers get 409.

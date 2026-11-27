@@ -109,6 +109,7 @@ def current_user(request: Request) -> User:
     if row is None or row["session_version"] != version:  # user deleted, or logged out since
         request.session.clear()
         raise HTTPException(status_code=401, detail=NOT_LOGGED_IN)
+    request.state.user_id = row["id"]  # for the request log line (app/main.py)
     return user_from_row(row)
 
 
@@ -142,6 +143,7 @@ def login(request: Request, body: LoginBody | None = None):
     request.session.clear()
     request.session["user_id"] = row["id"]  # the cookie holds these two numbers and nothing else
     request.session["session_version"] = row["session_version"]
+    request.state.user_id = row["id"]
     log.info("Login: user %s", row["id"])
     return user_from_row(row).to_json()
 
@@ -150,6 +152,7 @@ def login(request: Request, body: LoginBody | None = None):
 def logout(request: Request):
     ids = session_ids(request)
     if ids is not None:
+        request.state.user_id = ids[0]
         if end_all_sessions(*ids):
             log.info("Logout: user %s, all sessions ended", ids[0])
         else:

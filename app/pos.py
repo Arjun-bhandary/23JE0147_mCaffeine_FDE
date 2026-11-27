@@ -13,6 +13,7 @@ from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
+from starlette.requests import ClientDisconnect
 
 from app import checks, db, extract, permissions, storage
 from app.auth import User, current_user
@@ -255,6 +256,18 @@ def read_po_body(body) -> tuple[dict, list[dict]]:
 
 # --- Upload ---------------------------------------------------------------------------------------
 
+async def discard_body(request: Request) -> None:
+    """Read and throw away (at most 5 MB of) an upload we are refusing before looking at it.
+    If the server answers while the browser is still sending, it closes the connection with data unread,
+    and the browser may report "connection reset" instead of showing our 401/403/413. Bodies over the
+    limit still can't be fully drained; the upload page refuses those files before sending them."""
+    try:
+        async for _ in read_limited(request, MAX_BODY_BYTES):
+            pass
+    except (BodyTooLarge, ClientDisconnect):
+        pass
+
+
 def clean_filename(name: str | None) -> str:
     """Only for display; the stored object gets a random name. Drop any folder part a browser sends."""
     name = (name or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
@@ -262,18 +275,24 @@ def clean_filename(name: str | None) -> str:
 
 
 @router.post("/pos", status_code=201)
-async def upload_po(request: Request, user: User = Depends(current_user)):
+async def upload_po(request: Request):
     """Order of checks: 401 (current_user) -> 403 -> 413 -> 415 -> 422 -> 502.
     This route is async only so it can read the upload as a stream. The database and storage calls
     block, so they run in a worker thread (run_in_threadpool) instead of stalling the server."""
-    permissions.require_creator(user)
+    try:
+        # The same current_user as everywhere else, called here rather than as a dependency so that a
+        # 401 also goes through the discard_body() below.
+        user = await run_in_threadpool(current_user, request)
+        permissions.require_creator(user)
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+            raise HTTPException(status_code=413, detail=TOO_LARGE)
+        if not request.headers.get("content-type", "").startswith("multipart/form-data"):
+            raise HTTPException(status_code=422, detail=NO_FILE)  # the parser would crash without this header
+    except HTTPException:
+        await discard_body(request)
+        raise
 
-    declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
-        raise HTTPException(status_code=413, detail=TOO_LARGE)  # refused without reading the body
-
-    if not request.headers.get("content-type", "").startswith("multipart/form-data"):
-        raise HTTPException(status_code=422, detail=NO_FILE)  # the parser would crash without this header
     try:
         stream = read_limited(request, MAX_BODY_BYTES)
         form = await MultiPartParser(request.headers, stream, max_files=1, max_fields=10).parse()

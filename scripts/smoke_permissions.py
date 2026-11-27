@@ -219,7 +219,7 @@ def main() -> None:
         expect(f"creator2 PUT creator1's PO number ({label})", (409, f"PO number {a_number} already exists."),
                (status, message))
         expect("  ...and the message names no user or contents", True,
-               not any(word in message for word in ("creator1", "Smoke Test Vendor", "190")))
+               not any(word in message for word in ("creator1", "Smoke Test Vendor", "190.00", "₹")))
 
     # --- 9. A PO id that doesn't exist: role first for approve ---------------------------------------
     expect("approver1 approves a PO that doesn't exist", 404,

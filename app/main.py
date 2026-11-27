@@ -1,6 +1,7 @@
 """FastAPI app: logging, sessions, error handling, the health check and the API routers."""
 import logging
 import sys
+import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -23,6 +24,7 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S%z",
 )
 log = logging.getLogger("app")
+request_log = logging.getLogger("app.request")
 
 # Fail fast: without a stable secret every restart would silently log everyone out, and a short one
 # could be guessed, letting someone forge a cookie for any user id.
@@ -66,7 +68,10 @@ async def every_request(request: Request, call_next):
     """Wraps every request (registered last, so it is the outermost middleware):
     - an exception no route handled becomes a friendly 500 with an error id; the traceback goes to the
       log only, under the same id, so a user's report can be matched to it;
-    - every response, error or not, gets the security headers."""
+    - every response, error or not, gets the security headers;
+    - one log line per request: method, path, status, milliseconds, user id (or '-'). The path only:
+      never the query string, the body or cookies, which could hold tokens or passwords."""
+    started = time.perf_counter()
     try:
         response = await call_next(request)
     except Exception:
@@ -82,6 +87,10 @@ async def every_request(request: Request, call_next):
         )
     response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
     response.headers["X-Content-Type-Options"] = "nosniff"  # browsers must trust our Content-Type, not guess
+    request_log.info(
+        "%s %s %s %dms user=%s", request.method, request.url.path, response.status_code,
+        (time.perf_counter() - started) * 1000, getattr(request.state, "user_id", None) or "-",
+    )
     return response
 
 
@@ -91,6 +100,16 @@ async def every_request(request: Request, call_next):
 async def http_error(request: Request, exc: StarletteHTTPException):
     """404, 405 and our own 401/403/409/422 all use the shape {"error": "..."}."""
     return JSONResponse(status_code=exc.status_code, content={"error": exc.detail}, headers=exc.headers)
+
+
+@app.exception_handler(psycopg.OperationalError)
+async def database_unavailable(request: Request, exc: psycopg.OperationalError):
+    """The database can't be reached (down, paused, out of connections, or no free pooled connection in
+    5 s). Say so plainly with a 503 instead of a generic 500, and log the reason: the first thing to look
+    for in docs/RUNBOOK.md. psycopg's message names the host and user, never the password."""
+    log.error("Database unavailable on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(status_code=503, content={"error": "The database isn't available just now. "
+                                                           "Please try again in a minute."})
 
 
 @app.exception_handler(pos.IssuesError)
