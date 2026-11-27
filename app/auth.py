@@ -3,8 +3,9 @@
 What a logged-in user may do (authorization) is decided in app/permissions.py, not here.
 
 The session is Starlette's SessionMiddleware: a cookie signed with SESSION_SECRET that holds only the
-user id. Nothing else is trusted from the cookie. The user's row, including roles, is read from the
-database on every request, so a role change applies at once and a deleted user is logged out.
+user id and the user's session_version. The user's row, including roles, is read from the database on
+every request, so a role change applies at once and a deleted user is logged out. Logout adds 1 to
+session_version, so every cookie issued before (on any device, including copies) stops working.
 """
 import logging
 from dataclasses import dataclass
@@ -52,12 +53,13 @@ def password_matches(password: str, password_hash: str) -> bool:
     return bcrypt.checkpw(password.encode(), password_hash.encode())
 
 
-# --- Database lookups (tests replace these two with an in-memory table) ---------------------------
+# --- Database access (tests replace these three with an in-memory table) --------------------------
 
 def load_user_by_username(username: str) -> dict | None:
     with db.connect() as conn:
         return conn.execute(
-            "SELECT id, username, password_hash, is_creator, is_approver FROM users WHERE username = %s",
+            "SELECT id, username, password_hash, is_creator, is_approver, session_version"
+            " FROM users WHERE username = %s",
             (username,),
         ).fetchone()
 
@@ -65,25 +67,46 @@ def load_user_by_username(username: str) -> dict | None:
 def load_user_by_id(user_id: int) -> dict | None:
     with db.connect() as conn:
         return conn.execute(
-            "SELECT id, username, is_creator, is_approver FROM users WHERE id = %s",
+            "SELECT id, username, is_creator, is_approver, session_version FROM users WHERE id = %s",
             (user_id,),
         ).fetchone()
+
+
+def end_all_sessions(user_id: int, session_version: int) -> bool:
+    """Invalidate every cookie this user has; False if the cookie was already stale. The version
+    condition means a stale cookie can't be used to log the user out of their newer sessions."""
+    with db.connect() as conn:
+        cur = conn.execute(
+            "UPDATE users SET session_version = session_version + 1 WHERE id = %s AND session_version = %s",
+            (user_id, session_version),
+        )
+        return cur.rowcount == 1
 
 
 def user_from_row(row: dict) -> User:
     return User(row["id"], row["username"], row["is_creator"], row["is_approver"])
 
 
+def session_ids(request: Request) -> tuple[int, int] | None:
+    """(user_id, session_version) from the cookie, or None. A missing, expired or tampered cookie all
+    arrive here as an empty session: SessionMiddleware drops any cookie whose signature or age fails."""
+    user_id = request.session.get("user_id")
+    version = request.session.get("session_version")
+    if isinstance(user_id, int) and isinstance(version, int):
+        return user_id, version
+    return None
+
+
 # --- The dependency every protected route uses ----------------------------------------------------
 
 def current_user(request: Request) -> User:
-    """The logged-in user, or 401. A missing, expired or tampered cookie all arrive here as an empty
-    session: SessionMiddleware drops any cookie whose signature or age doesn't check out."""
-    user_id = request.session.get("user_id")
-    if not isinstance(user_id, int):
+    """The logged-in user, or 401."""
+    ids = session_ids(request)
+    if ids is None:
         raise HTTPException(status_code=401, detail=NOT_LOGGED_IN)
+    user_id, version = ids
     row = load_user_by_id(user_id)
-    if row is None:  # the user was deleted after logging in
+    if row is None or row["session_version"] != version:  # user deleted, or logged out since
         request.session.clear()
         raise HTTPException(status_code=401, detail=NOT_LOGGED_IN)
     return user_from_row(row)
@@ -117,13 +140,20 @@ def login(request: Request, body: LoginBody | None = None):
         raise HTTPException(status_code=401, detail=BAD_LOGIN)
 
     request.session.clear()
-    request.session["user_id"] = row["id"]  # the only thing the cookie holds
+    request.session["user_id"] = row["id"]  # the cookie holds these two numbers and nothing else
+    request.session["session_version"] = row["session_version"]
     log.info("Login: user %s", row["id"])
     return user_from_row(row).to_json()
 
 
 @router.post("/logout", status_code=204)
 def logout(request: Request):
+    ids = session_ids(request)
+    if ids is not None:
+        if end_all_sessions(*ids):
+            log.info("Logout: user %s, all sessions ended", ids[0])
+        else:
+            log.info("Logout with an already-ended session for user %s; nothing changed", ids[0])
     request.session.clear()  # SessionMiddleware then tells the browser to delete the cookie
     return Response(status_code=204)
 

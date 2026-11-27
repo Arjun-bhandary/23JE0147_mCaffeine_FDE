@@ -2,7 +2,8 @@
 
 ## Supabase (Arjun)
 
-- **Region:** Singapore (ap-southeast-1), the same region as the Render service.
+- **Region:** Tokyo (ap-northeast-1). The Render service is in Singapore, its closest region. Opening a
+  connection is slow at this distance (1-3 s measured from India), which is why connections should be reused.
 - **`DATABASE_URL`:** Project > Connect > **Session pooler** URI (port 5432), with `?sslmode=require` appended.
   - Not the direct `db.<ref>.supabase.co` host: it is IPv6-only and Render can't reach it.
   - Not the transaction pooler (port 6543): it breaks psycopg's prepared statements.

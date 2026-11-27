@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash text NOT NULL,                               -- bcrypt, starts with $2b$
     is_creator    boolean NOT NULL DEFAULT false,
     is_approver   boolean NOT NULL DEFAULT false,
+    -- Copied into the session cookie at login. Logout adds 1, which invalidates every cookie
+    -- issued before, on every device, even copies of the cookie.
+    session_version integer NOT NULL DEFAULT 0,
     created_at    timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT username_unique     UNIQUE (username),
     CONSTRAINT username_normalized CHECK (username = lower(btrim(username)) AND username <> ''),

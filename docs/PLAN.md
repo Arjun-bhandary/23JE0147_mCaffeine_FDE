@@ -13,7 +13,9 @@ every action is logged.
 - UI: static HTML pages + vanilla JS calling `/api` with `fetch`. No templates, no framework, no build step.
 - Postgres on Supabase (free tier), psycopg 3, plain SQL in `db/schema.sql`. No ORM, no migration tool.
 - PDFs in a private Supabase Storage bucket via the `supabase` client, opened through 60 s signed URLs.
-- Own login: bcrypt hashes + Starlette `SessionMiddleware` (signed cookie holding the user id).
+- Own login: bcrypt hashes + Starlette `SessionMiddleware` (signed cookie holding the user id and
+  `session_version`). Logout bumps `session_version`, so it ends that user's sessions everywhere,
+  including copied cookies.
 - pdfplumber for the text layer. Dates via `datetime.strptime` over a fixed list of day-first formats.
 - Config from `os.environ` (python-dotenv loads `.env` locally only). stdlib logging to stdout.
 - Render free tier, native Python runtime (no Docker).
@@ -126,6 +128,7 @@ users
   password_hash text NOT NULL                         -- bcrypt
   is_creator bool NOT NULL DEFAULT false
   is_approver bool NOT NULL DEFAULT false
+  session_version int NOT NULL DEFAULT 0              -- in the cookie; logout +1 ends every session
   CHECK (is_creator OR is_approver)                   -- lead1 = both true
 
 purchase_orders

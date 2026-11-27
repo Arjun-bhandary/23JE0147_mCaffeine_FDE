@@ -25,7 +25,7 @@ def make_row(user_id, username, is_creator, is_approver):
     # rounds=4 keeps the tests fast; checkpw works with any cost.
     password_hash = bcrypt.hashpw(PASSWORD.encode(), bcrypt.gensalt(rounds=4)).decode()
     return {"id": user_id, "username": username, "password_hash": password_hash,
-            "is_creator": is_creator, "is_approver": is_approver}
+            "is_creator": is_creator, "is_approver": is_approver, "session_version": 0}
 
 
 @pytest.fixture
@@ -36,9 +36,20 @@ def users(monkeypatch):
         make_row(3, "approver1", False, True),
         make_row(4, "lead1", True, True),
     ]}
+
+    def by_id(user_id):
+        return next((r for r in table.values() if r["id"] == user_id), None)
+
+    def end_all_sessions(user_id, session_version):  # same rule as the SQL UPDATE
+        row = by_id(user_id)
+        if row and row["session_version"] == session_version:
+            row["session_version"] += 1
+            return True
+        return False
+
     monkeypatch.setattr(auth, "load_user_by_username", lambda name: table.get(name))
-    monkeypatch.setattr(auth, "load_user_by_id",
-                        lambda uid: next((r for r in table.values() if r["id"] == uid), None))
+    monkeypatch.setattr(auth, "load_user_by_id", by_id)
+    monkeypatch.setattr(auth, "end_all_sessions", end_all_sessions)
     return table
 
 
@@ -102,8 +113,11 @@ def test_me_without_cookie_is_401(client, users):
 def test_tampered_cookies_are_401(client, users):
     login(client, "creator1")
     payload, timestamp, signature = client.cookies["session"].split(".")  # itsdangerous: data.time.sig
-    forged_payload = base64.b64encode(json.dumps({"user_id": 4}).encode()).decode()  # pretend to be lead1
-    flipped_signature = signature[:-1] + ("A" if signature[-1] != "A" else "B")
+    forged = {"user_id": 4, "session_version": 0}  # pretend to be lead1
+    forged_payload = base64.b64encode(json.dumps(forged).encode()).decode()
+    # Change the FIRST character: the last one's 2 lowest bits are base64 padding (27 chars carry a
+    # 20-byte HMAC), so some last-character edits decode to the very same signature.
+    flipped_signature = ("B" if signature[0] == "A" else "A") + signature[1:]
     for value in [f"{forged_payload}.{timestamp}.{signature}",
                   f"{payload}.{timestamp}.{flipped_signature}",
                   "garbage"]:
@@ -111,11 +125,40 @@ def test_tampered_cookies_are_401(client, users):
         assert r.status_code == 401, value
 
 
-def test_logout_then_me_is_401(client, users):
+def me_with_cookie(value):
+    return TestClient(app).get("/api/me", headers={"Cookie": f"session={value}"})
+
+
+def test_logout_then_me_is_401_even_replaying_a_copied_cookie(client, users):
     login(client, "creator1")
+    copied = client.cookies["session"]
     assert client.get("/api/me").status_code == 200
     assert client.post("/api/logout").status_code == 204
     assert client.get("/api/me").status_code == 401
+    assert me_with_cookie(copied).status_code == 401
+
+
+def test_logout_ends_the_users_sessions_on_every_device(users):
+    laptop, phone = TestClient(app), TestClient(app)
+    login(laptop, "creator1")
+    login(phone, "creator1")
+    assert laptop.post("/api/logout").status_code == 204
+    assert phone.get("/api/me").status_code == 401
+
+
+def test_a_stale_cookie_cannot_log_the_user_out_of_newer_sessions(users):
+    old, new = TestClient(app), TestClient(app)
+    login(old, "creator1")
+    stale = old.cookies["session"]
+    old.post("/api/logout")
+    login(new, "creator1")
+    replay = TestClient(app).post("/api/logout", headers={"Cookie": f"session={stale}"})
+    assert replay.status_code == 204
+    assert new.get("/api/me").status_code == 200
+
+
+def test_logout_without_a_session_is_harmless(client, users):
+    assert client.post("/api/logout").status_code == 204
 
 
 def test_deleted_user_is_logged_out(client, users):
@@ -130,10 +173,10 @@ def test_roles_are_read_again_on_every_request(client, users):
     assert client.get("/api/me").json()["roles"] == ["creator", "approver"]
 
 
-def test_cookie_holds_only_the_user_id_and_has_safe_flags(client, users):
+def test_cookie_holds_only_user_id_and_session_version_and_has_safe_flags(client, users):
     r = login(client, "lead1")
     payload = client.cookies["session"].split(".")[0]
-    assert json.loads(base64.b64decode(payload)) == {"user_id": 4}
+    assert json.loads(base64.b64decode(payload)) == {"user_id": 4, "session_version": 0}
     set_cookie = r.headers["set-cookie"].lower()
     assert "httponly" in set_cookie and "samesite=lax" in set_cookie and "max-age=28800" in set_cookie
 
