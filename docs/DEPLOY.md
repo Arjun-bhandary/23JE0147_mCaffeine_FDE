@@ -49,11 +49,24 @@
    `Health check failed: DATABASE_URL is not set`.
 2. Add `DATABASE_URL`; Render redeploys. `GET /health` returns **200** `{"status": "ok", "database": "ok"}`.
 
+## Database setup (run from a laptop with `.env` filled in; Render never runs it)
+
+```
+.venv/bin/python scripts/init_db.py               # tables + four demo users; safe to re-run
+.venv/bin/python scripts/init_db.py --reset --confirm <project-ref>   # DELETES ALL DATA, then the same
+```
+
+- The project ref is the `<ref>` in `postgres.<ref>` (the pooler user) or in `db.<ref>.supabase.co`. A wrong
+  or missing `--confirm` is refused before anything connects.
+- `SESSION_SECRET` must be at least 32 characters or the app refuses to start. Generate one with
+  `.venv/bin/python -c "import secrets; print(secrets.token_urlsafe(48))"`. Use a different value on Render
+  than locally.
+
 ## Local
 
 ```
 cp .env.example .env                              # Arjun fills in the values
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/uvicorn app.main:app --reload           # http://127.0.0.1:8000
-.venv/bin/pytest
+.venv/bin/pytest                                  # unit tests; never touch the database
 ```

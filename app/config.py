@@ -16,3 +16,6 @@ APP_ENV = os.environ.get("APP_ENV", "development")  # "production" on Render
 
 # Not required at startup: without it the app still runs and /health reports 503.
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
+
+# Required: signs the session cookie. app/main.py refuses to start without it.
+SESSION_SECRET = os.environ.get("SESSION_SECRET", "")

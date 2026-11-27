@@ -122,7 +122,7 @@ tests/
 ```
 users
   id bigint identity PK
-  username text NOT NULL UNIQUE
+  username text NOT NULL UNIQUE, CHECK (username = lower(btrim(username)) AND username <> '')
   password_hash text NOT NULL                         -- bcrypt
   is_creator bool NOT NULL DEFAULT false
   is_approver bool NOT NULL DEFAULT false
@@ -148,6 +148,8 @@ line_items
   line_no int NOT NULL, UNIQUE (po_id, line_no)
   sku text, description text
   quantity numeric(12,3), unit_price numeric(14,4), line_total numeric(14,2)   -- nullable; checks block submit
+  CHECK (quantity IS NULL OR quantity > 0), CHECK (unit_price IS NULL OR unit_price > 0)
+    -- so a PUT with qty/price <= 0 must answer 422 itself (Phase 3), not let the DB raise a 500
 
 po_actions                                            -- history
   id bigint identity PK
@@ -156,8 +158,9 @@ po_actions                                            -- history
   action text NOT NULL CHECK (action IN ('CREATE','SUBMIT','RESUBMIT','APPROVE','REJECT'))
   from_status text, to_status text NOT NULL, remark text
   created_at timestamptz NOT NULL DEFAULT now()       -- DB server time
-  CHECK (action <> 'REJECT' OR btrim(coalesce(remark, '')) <> '')
-  + BEFORE UPDATE OR DELETE trigger that raises -> append-only in the DB, not just the API
+  CHECK (action <> 'REJECT' OR coalesce(remark, '') ~ '\S')   -- at least one non-whitespace character
+  + BEFORE UPDATE OR DELETE (row) and BEFORE TRUNCATE (statement) triggers that raise
+    -> append-only in the DB, not just the API
 ```
 
 - **Row level security:** turned on for all four tables with no policies. That shuts off Supabase's
@@ -247,7 +250,7 @@ a fake-data seed with placeholder PDF paths.
 | 3 | **Workflow:** `permissions.check` / `TRANSITIONS` / `allowed_actions`, `parse.py`, `checks.py`, PUT / submit / approve / reject with `FOR UPDATE` + history; pytest for every user x status x action, the checks and the parsers; `scripts/smoke_permissions.py`. | pytest green. Smoke script passes locally and against the live URL, including concurrent approves (one 200, one 409, one APPROVE row in history). | 4 |
 | 4 | **PDF reading:** `app/extract.py`: readability test, L1 header + total, then L2 lines with wrapped descriptions joined; tests on the 4 samples. | S1-S4 behave as in section 1. | 3 |
 | 5 | **UI:** login, list + upload, PO page (form, lines table, highlighted fields, history, PDF link, buttons from `allowed_actions`), shared `app.js` fetch wrapper (401 -> login). DD-MM-YYYY display, IST timestamps. | Happy path and reject -> resubmit work by clicking only, as each of the four users. | 3 |
-| 6 | **Hardening:** one log line per request (method, path, status, ms, user id), early 413 on `Content-Length`, cookie `https_only` + `SameSite=Lax`, RLS verified, rebuild from an empty DB, `git log -p` secret scan, then `init_db.py --reset --confirm <ref>` on live so it holds only the four users. | "Approve is failing on Monday" drill: remove `DATABASE_URL` on Render -> `/health` 503 + a readable log line; no traceback reachable from the UI. | 2 |
+| 6 | **Hardening:** `psycopg.OperationalError` -> friendly 503 "database unavailable" (not a 500), one log line per request (method, path, status, ms, user id), early 413 on `Content-Length`, cookie `https_only` + `SameSite=Lax`, RLS verified, rebuild from an empty DB, `git log -p` secret scan, then `init_db.py --reset --confirm <ref>` on live so it holds only the four users. | "Approve is failing on Monday" drill: remove `DATABASE_URL` on Render -> `/health` 503 + a readable log line; no traceback reachable from the UI. | 2 |
 | 7 | **README + transcripts.** | Every README item in section 1 ticked. | 1.5 |
 
 ### Scripts
