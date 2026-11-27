@@ -192,6 +192,10 @@ po_actions                                            -- history
   checked in our code, in this order. Otherwise FastAPI's body validation could answer 422 before our
   401/403/404.
 - **Error bodies:** `{"error": "..."}`, plus `"issues": [...]` for failed checks and `"error_id"` on 500s.
+- **JSON bodies are read by a dependency declared after `current_user`.** It never refuses anything itself:
+  broken JSON is refused (422) by the route after its permission checks, so it can't hide a 401/404/403/409.
+- **PUT values must be JSON strings or null.** Money and dates go through `app/parse.py`, so a float never
+  enters. A missing key means blank, `lines` replaces every line item, and an all-blank line is dropped.
 
 | Endpoint | Who | OK | Failures |
 |---|---|---|---|
@@ -202,7 +206,7 @@ po_actions                                            -- history
 | `GET /api/pos?status=` | logged in | 200, visible POs only | 401 · 422 bad status |
 | `POST /api/pos` (multipart `file`) | is_creator | 201 DRAFT + checks + extraction note | see upload precedence |
 | `GET /api/pos/{id}` | visible | 200 PO + lines + checks + history + `allowed_actions` | 401 · 404 |
-| `PUT /api/pos/{id}` (full header + lines) | owner | 200 PO + checks | 401 · 404 · 403 not owner · 409 locked (SUBMITTED/APPROVED) · 409 PO number exists · 422 unparseable value |
+| `PUT /api/pos/{id}` (full header + lines) | owner | 200 PO + checks (as information) | 401 · 404 · 403 not owner · 409 locked (SUBMITTED/APPROVED) · 422 unparseable value (every bad field named) · 409 PO number exists (found by the UPDATE, so after the values are read) |
 | `POST /api/pos/{id}/submit` `{remark?}` | owner | 200 SUBMITTED (logs SUBMIT or RESUBMIT) | 401 · 404 · 403 not owner · 409 not DRAFT/REJECTED · 422 failing checks + `issues` |
 | `POST /api/pos/{id}/approve` `{remark?}` | approver, not the creator | 200 APPROVED | 401 · 403 not approver · 404 · 403 own PO · 409 not SUBMITTED |
 | `POST /api/pos/{id}/reject` `{reason}` | approver, not the creator | 200 REJECTED | as approve, then 422 empty / whitespace reason |
@@ -273,9 +277,9 @@ a fake-data seed with placeholder PDF paths.
 - **`scripts/smoke_permissions.py BASE_URL`**:
   - Stdlib only (`urllib`, `http.cookiejar`, `concurrent.futures`). Logs in as the four users with
     `SEED_PASSWORD`.
-  - Creates its own POs by uploading `samples/sample_4_garbled.pdf`, which is unreadable so the PO number is
-    blank and never collides. Then it PUTs valid data with numbers like `SMOKE-<timestamp>-<n>`, so it can
-    run again against live.
+  - Creates its own POs by uploading `SAMPLE`, then PUTs valid data with numbers like `SMOKE-<run>-<n>`, so
+    it can run again against live. `SAMPLE` is sample_1 for now. **Phase 4 must switch it to sample_4**:
+    that file is unreadable, so it never gets a PO number, while sample_1 will get PO-2026-001 and collide.
   - Asserts the exact status code for every worked case in section 3.
   - Fires two approves (approver1, lead1) at one SUBMITTED PO at the same moment and expects exactly one
     200 and one 409.

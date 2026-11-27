@@ -82,6 +82,12 @@ async def http_error(request: Request, exc: StarletteHTTPException):
     return JSONResponse(status_code=exc.status_code, content={"error": exc.detail}, headers=exc.headers)
 
 
+@app.exception_handler(pos.IssuesError)
+async def issues_error(request: Request, exc: pos.IssuesError):
+    """422 with every problem listed per field, so the form can highlight each one."""
+    return JSONResponse(status_code=422, content={"error": exc.message, "issues": exc.issues})
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
     """Body FastAPI couldn't parse (bad JSON, wrong types). FastAPI's own reply echoes the input back,
