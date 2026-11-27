@@ -1,0 +1,10 @@
+# Runtime dependencies (what Render installs). Top-level packages only, pinned exactly.
+fastapi==0.165.0          # web framework (brings Starlette + Pydantic)
+uvicorn==0.54.0           # server that runs the FastAPI app
+itsdangerous==2.2.0       # signs the session cookie (needed by Starlette's SessionMiddleware)
+python-multipart==0.0.34  # lets FastAPI read file uploads
+psycopg[binary]==3.3.9    # Postgres driver; the binary extra bundles libpq
+bcrypt==5.0.0             # password hashing
+supabase==2.34.1          # Supabase client, used only for Storage
+pdfplumber==0.11.11       # reads the PDF text layer
+python-dotenv==1.2.4      # loads .env for local development only

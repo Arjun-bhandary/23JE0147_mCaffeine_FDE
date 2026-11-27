@@ -1,0 +1,3 @@
+# Local development and tests. FastAPI's TestClient uses httpx, which supabase already installs.
+-r requirements.txt
+pytest==9.2.0
