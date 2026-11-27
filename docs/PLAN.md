@@ -38,7 +38,7 @@ app/parse.py        money and date parsing (pure)
 app/checks.py       PO checks (pure)
 app/extract.py      pdfplumber -> fields, readable / unreadable (no FastAPI / DB imports)
 app/storage.py      Supabase Storage upload + signed URL
-static/             login.html, index.html, po.html, app.js, style.css
+static/             login.html, index.html, upload.html, po.html, 404.html, app.js, style.css
 db/schema.sql
 scripts/init_db.py, scripts/smoke_permissions.py
 tests/
@@ -319,6 +319,22 @@ a fake-data seed with placeholder PDF paths.
   - Reading word x positions is the next step for all of these.
 - **Fixtures:** `scripts/make_fixtures.py` writes four of our own POs to `tests/fixtures/`, and
   `tests/test_extract.py` holds their expected values. Regenerated files are byte-identical.
+
+### Web pages (Phase 5, static/)
+
+- **What is served:** only `static/` is served, mounted after every route. An unknown `/api/...` address
+  answers with a JSON 404; any other unknown address gets `404.html`.
+- **One `app.js`** for all pages, picked by `<body data-page>`. It holds:
+  - the fetch wrapper: 401 goes to login, and any error becomes the server's sentence, never JSON or a trace;
+  - the formatters, which work on text only: Indian grouping, DD-MM-YYYY, IST;
+  - the four pages.
+  Buttons and editability come only from `allowed_actions`.
+- **Every API value is inserted with `textContent` or `.value`.** `tests/test_ui_static.py` fails if
+  `innerHTML`, `eval` or `parseFloat` appears in the code, or if a page has an inline script, a style or an
+  `on…=` handler.
+- **Headers:** every response carries `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`
+  and `X-Content-Type-Options: nosniff`.
+- **`docs/UI_TEST.md`** is the click-by-click browser test for all four users, all samples and the fixtures.
 
 ### Local vs Render
 

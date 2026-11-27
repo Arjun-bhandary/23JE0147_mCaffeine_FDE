@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Upload a PO · PEP Brands</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body data-page="upload">
+  <header id="topbar"></header>
+  <main>
+    <h1>Upload a PO</h1>
+    <p id="message" class="banner error" hidden></p>
+    <form id="upload-form" class="panel">
+      <div class="field">
+        <label for="file">PO file <span class="hint">PDF only, up to 5 MB</span></label>
+        <input id="file" name="file" type="file" accept=".pdf,application/pdf" required>
+      </div>
+      <p class="note">We read the PO number, date, vendor, line items and total from the PDF for you.
+        You can check and correct everything on the next page before submitting it for approval.</p>
+      <p id="status" class="banner info" hidden></p>
+      <div class="actions">
+        <button type="submit">Upload and read</button>
+        <a href="/">Cancel</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

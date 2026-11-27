@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Purchase Orders · PEP Brands</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body data-page="home">
+  <header id="topbar"></header>
+  <main>
+    <p id="message" class="banner error" hidden></p>
+
+    <section id="mine" hidden>
+      <div class="actions">
+        <h1>My POs</h1>
+        <a id="upload-link" class="button" href="/upload.html">Upload a PO</a>
+      </div>
+      <div class="field">
+        <label for="status-filter">Show</label>
+        <select id="status-filter">
+          <option value="">All my POs</option>
+          <option value="DRAFT">Drafts (not submitted yet)</option>
+          <option value="SUBMITTED">Waiting for approval</option>
+          <option value="REJECTED">Rejected (fix and resubmit)</option>
+          <option value="APPROVED">Approved</option>
+        </select>
+      </div>
+      <div id="mine-list"></div>
+    </section>
+
+    <section id="waiting" hidden>
+      <h1>Waiting for my decision</h1>
+      <div id="waiting-list"></div>
+    </section>
+
+    <section id="decided" hidden>
+      <h2>Decided</h2>
+      <div id="decided-list"></div>
+    </section>
+  </main>
+</body>
+</html>

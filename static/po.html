@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Purchase Order · PEP Brands</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body data-page="po">
+  <header id="topbar"></header>
+  <main>
+    <p><a href="/">&larr; Back to the list</a></p>
+    <h1 id="title">Purchase Order</h1>
+    <div id="banners"></div>
+
+    <div id="po" hidden>
+      <form id="po-form" class="panel" novalidate>
+        <div class="grid">
+          <div class="field">
+            <label for="po_number">PO number</label>
+            <input id="po_number" data-field="po_number" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="po_date">PO date <span class="hint">DD-MM-YYYY</span></label>
+            <input id="po_date" data-field="po_date" placeholder="DD-MM-YYYY" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="vendor_name">Vendor</label>
+            <input id="vendor_name" data-field="vendor_name" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="document_total">PO total <span class="hint">as printed on the PO</span></label>
+            <input id="document_total" data-field="document_total" autocomplete="off">
+          </div>
+        </div>
+
+        <h2>Line items</h2>
+        <table id="lines">
+          <thead>
+            <tr>
+              <th>#</th><th>SKU</th><th>Description</th>
+              <th class="number">Qty</th><th class="number">Unit price</th><th class="number">Line total</th><th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div id="lines-message"></div>
+        <div class="actions">
+          <button id="add-line" type="button" class="secondary small">+ Add line</button>
+          <span id="totals" class="note"></span>
+        </div>
+      </form>
+
+      <div id="actions" class="panel" hidden>
+        <div id="decision" class="field" hidden>
+          <label for="comment">Comment <span class="hint">required if you reject</span></label>
+          <textarea id="comment" data-field="reason"></textarea>
+        </div>
+        <div class="actions">
+          <button id="save" type="button" class="secondary" hidden>Save changes</button>
+          <button id="submit" type="button" hidden>Submit for approval</button>
+          <button id="approve" type="button" hidden>Approve</button>
+          <button id="reject" type="button" class="danger" hidden>Reject</button>
+        </div>
+      </div>
+
+      <p><a id="pdf-link" target="_blank" rel="noopener">Open original PDF</a></p>
+
+      <h2>History</h2>
+      <table id="history">
+        <thead><tr><th>When (IST)</th><th>Who</th><th>What</th><th>Remark</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>

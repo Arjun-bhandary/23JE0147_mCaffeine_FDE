@@ -3,11 +3,13 @@ import logging
 import sys
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import psycopg
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -54,17 +56,23 @@ app.add_middleware(
 )
 
 
+# Pages may load scripts, styles and data only from this site; no inline scripts or styles; and no other
+# site may show our pages in a frame (clickjacking).
+CONTENT_SECURITY_POLICY = "default-src 'self'; frame-ancestors 'none'"
+
+
 @app.middleware("http")
-async def catch_unhandled_errors(request: Request, call_next):
-    """Last line of defence: an exception no route handled becomes a friendly 500 with an error id.
-    The traceback goes to the log only, under the same id, so a user's report can be matched to it.
-    Registered last, so it wraps every other middleware."""
+async def every_request(request: Request, call_next):
+    """Wraps every request (registered last, so it is the outermost middleware):
+    - an exception no route handled becomes a friendly 500 with an error id; the traceback goes to the
+      log only, under the same id, so a user's report can be matched to it;
+    - every response, error or not, gets the security headers."""
     try:
-        return await call_next(request)
+        response = await call_next(request)
     except Exception:
         error_id = uuid.uuid4().hex[:8]
         log.exception("Unhandled error %s on %s %s", error_id, request.method, request.url.path)
-        return JSONResponse(
+        response = JSONResponse(
             status_code=500,
             content={
                 "error": "Something went wrong on our side. Please try again; "
@@ -72,6 +80,9 @@ async def catch_unhandled_errors(request: Request, call_next):
                 "error_id": error_id,
             },
         )
+    response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+    response.headers["X-Content-Type-Options"] = "nosniff"  # browsers must trust our Content-Type, not guess
+    return response
 
 
 # --- Expected errors: always {"error": "..."} -----------------------------------------------------
@@ -105,11 +116,6 @@ app.include_router(auth.router)
 app.include_router(pos.router)
 
 
-@app.get("/")
-def hello():
-    return {"message": "PEP Brands PO tool is running"}
-
-
 @app.get("/health")
 def health():
     """200 only if the database answers a query, 503 otherwise. Meant for us and uptime monitors;
@@ -121,3 +127,14 @@ def health():
         log.error("Health check failed: %s", exc)
         return JSONResponse(status_code=503, content={"status": "error", "database": "unreachable"})
     return {"status": "ok", "database": "ok"}
+
+
+@app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+def unknown_api_path(rest: str):
+    """An /api address that doesn't exist answers in JSON like the rest of the API, not with a web page."""
+    raise HTTPException(status_code=404, detail="Not found.")
+
+
+# The web pages: only the static folder is served. Mounted last, so every route above wins.
+# html=True serves index.html for "/" and static/404.html for any other unknown address.
+app.mount("/", StaticFiles(directory=Path(__file__).resolve().parent.parent / "static", html=True), name="static")

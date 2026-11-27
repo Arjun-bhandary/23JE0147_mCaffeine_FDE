@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · PEP Brands Purchase Orders</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body data-page="login">
+  <main class="narrow">
+    <h1>PEP Brands · Purchase Orders</h1>
+    <form id="login-form" class="panel">
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" autocomplete="username" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <p id="message" class="banner error" hidden></p>
+      <button type="submit">Log in</button>
+    </form>
+  </main>
+</body>
+</html>

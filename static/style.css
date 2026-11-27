@@ -1,0 +1,66 @@
+/* PEP Brands PO tool. Plain CSS; no inline styles anywhere (the Content-Security-Policy forbids them). */
+
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1d2430; background: #f5f6f8; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+main.narrow { max-width: 420px; padding-top: 60px; }
+h1 { font-size: 1.5em; margin: 0.2em 0 0.6em; }
+h2 { font-size: 1.15em; margin: 1.4em 0 0.5em; }
+a { color: #1f5fbf; }
+[hidden] { display: none !important; }
+
+/* Top bar */
+#topbar { display: flex; align-items: center; gap: 18px; padding: 10px 20px; background: #1d2430; color: #fff; }
+#topbar a { color: #fff; text-decoration: none; }
+#topbar .brand { font-weight: 600; margin-right: auto; }
+#topbar .who { opacity: 0.8; }
+#topbar button { background: none; border: 1px solid #fff6; color: #fff; padding: 4px 10px; }
+
+/* Forms */
+label { display: block; font-weight: 600; margin: 0 0 4px; }
+input, textarea, select { font: inherit; padding: 7px 9px; border: 1px solid #b8bfca; border-radius: 4px; background: #fff; width: 100%; }
+input[readonly] { background: #eef0f3; border-color: #dde1e6; }
+textarea { min-height: 70px; }
+.field { margin-bottom: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 18px; }
+.hint { color: #5b6573; font-size: 0.9em; font-weight: normal; }
+button { font: inherit; padding: 8px 16px; border-radius: 4px; border: 1px solid #1f5fbf; background: #1f5fbf; color: #fff; cursor: pointer; }
+a.button { display: inline-block; padding: 8px 16px; border-radius: 4px; background: #1f5fbf; color: #fff; text-decoration: none; }
+button.secondary { background: #fff; color: #1f5fbf; }
+button.danger { background: #b3261e; border-color: #b3261e; }
+button.small { padding: 3px 9px; font-size: 0.85em; }
+button:disabled { opacity: 0.55; cursor: default; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
+.panel { background: #fff; border: 1px solid #dde1e6; border-radius: 6px; padding: 16px 18px; margin-bottom: 16px; }
+
+/* Problems found by the server's checks, shown on the field itself */
+.invalid { border: 2px solid #c0392b !important; background: #fff6f5; }
+.field-error { color: #b3261e; font-size: 0.85em; margin-top: 3px; }
+.field-warning { color: #8a5a00; font-size: 0.9em; margin-top: 6px; }
+
+/* Banners */
+.banner { padding: 10px 14px; border-radius: 5px; margin: 0 0 12px; border: 1px solid; }
+.banner.info { background: #eef4fd; border-color: #b9d0f2; }
+.banner.success { background: #ecf7ee; border-color: #a9d8b2; }
+.banner.warning { background: #fff7e6; border-color: #f0cf8a; }
+.banner.error { background: #fdecea; border-color: #f0b4ae; color: #7a1712; }
+.banner strong { display: block; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #e3e6ea; vertical-align: top; }
+th { font-size: 0.85em; color: #5b6573; font-weight: 600; }
+td.number, th.number { text-align: right; }
+td input { min-width: 70px; }
+td.number input { text-align: right; }
+.empty { color: #5b6573; padding: 12px 8px; }
+
+/* Badges */
+.badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 0.8em; font-weight: 600; vertical-align: middle; margin-left: 6px; }
+.badge.DRAFT { background: #e7e9ed; color: #384252; }
+.badge.SUBMITTED { background: #fff1cc; color: #7a5300; }
+.badge.APPROVED { background: #d9f2df; color: #145a26; }
+.badge.REJECTED { background: #fbdcd9; color: #7a1712; }
+.badge.method { background: #e6eefb; color: #1f4f99; }
+.badge.method.manual { background: #f3e8ff; color: #5b2a8c; }
+.note { color: #5b6573; font-size: 0.9em; }
