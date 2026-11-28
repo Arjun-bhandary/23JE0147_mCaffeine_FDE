@@ -8,14 +8,20 @@ the PO approves it, or rejects it with a reason. Every action is recorded.
 
 ## 1. Live app and test logins
 
-**Live URL:** <LIVE_URL>. This is Render's free tier, so the first request after idle can take 30–60 s.
+**Live URL:** https://two3je0147-mcaffeine-fde.onrender.com. This is Render's free tier, so the first request after idle
+can take 30–60 s.
+
+Measured from India against the awake live app: `/health` 0.8 s, PO list 1.2 s, opening a PO 1.4 s, login 2.4 s
+(bcrypt on Render's small shared CPU), and upload with PDF reading 2.3–3.1 s. The database is in Tokyo.
 
 | Username | Role | Password |
 |---|---|---|
-| creator1 | Creator | <PASSWORD> |
-| creator2 | Creator | <PASSWORD> |
-| approver1 | Approver | <PASSWORD> |
-| lead1 | Creator + Approver | <PASSWORD> |
+| creator1 | Creator | PoDemo2026 |
+| creator2 | Creator | PoDemo2026 |
+| approver1 | Approver | PoDemo2026 |
+| lead1 | Creator + Approver | PoDemo2026 |
+
+The password is a demo password, public on purpose: the brief asks for the logins.
 
 ## 2. What works
 
@@ -30,7 +36,8 @@ the PO approves it, or rejects it with a reason. Every action is recorded.
   CV (a readable PDF that isn't a PO).
 - **Tests:**
   - 403 pytest tests, including a 96-case user × status × action matrix;
-  - `scripts/smoke_permissions.py`: 70 cases over real HTTP, including two approvals at the same moment;
+  - `scripts/smoke_permissions.py`: 70 cases over real HTTP, including two approvals at the same moment. All 70
+    pass against the live URL too;
   - a click-by-click browser test in [`docs/UI_TEST.md`](docs/UI_TEST.md).
 
 ## 3. Run it locally
@@ -191,4 +198,4 @@ Tests only: pytest and fpdf2.
   which also reviewed each phase and pushed to GitHub. Arjun made the account, secret and scope decisions. The
   build session's first message says this.
 - Claude Code has no share link.
-- Inline autocomplete: <YES/NO>
+- Inline autocomplete: No

@@ -47,7 +47,7 @@ tests/
 ## 1. Definition of done
 
 ### Core A (25)
-- [ ] **Login (4):** username + password, bcrypt. Seed four users: creator1, creator2 (Creator), approver1
+- [x] **Login (4):** username + password, bcrypt. Seed four users: creator1, creator2 (Creator), approver1
   (Approver), lead1 (Creator + Approver). Logins in the README.
 - [x] **Server-side role and own-data checks (9):**
   - No session -> 401.
@@ -65,13 +65,13 @@ tests/
   Shown on the PO page. Append-only.
 
 ### Core B (20)
-- [ ] **Public URL + hosted DB (6):** Render + Supabase Postgres. `UNIQUE (po_number)` in the database.
+- [x] **Public URL + hosted DB (6):** Render + Supabase Postgres. `UNIQUE (po_number)` in the database.
 - [x] **Object storage (4):** PDFs in Supabase Storage, not on the server's disk. The PDF reopens from the
   PO page. Private bucket + signed URLs (bonus).
 - [x] **Health, errors, logs (4):** `/health` returns 200 only when the DB answers, 503 otherwise. Users
   never see a stack trace. Errors are logged with a timestamp, message and error id to stdout (Render logs).
 - [x] **Secrets (2):** env vars only. `.env.example` has names only. Clean git history.
-- [ ] **Request journey (4):** README: browser -> API -> storage -> DB -> response, plus a diagram.
+- [x] **Request journey (4):** README: browser -> API -> storage -> DB -> response, plus a diagram.
 
 ### Part 1 (15)
 - [x] **L1 (8):**
@@ -104,15 +104,15 @@ tests/
 - [ ] OCR (optional): not attempted. The README explains how we would add it.
 
 ### README (5)
-- [ ] Name + admission number at the top.
-- [ ] Live URL + logins.
-- [ ] Which Part 1 levels work.
-- [ ] How to run locally.
-- [ ] Diagram + request journey.
-- [ ] How a readable PDF is told from an unreadable one, plus the OCR plan.
-- [ ] The 401/403/404 choices and where each check lives.
-- [ ] Key decisions + libraries.
-- [ ] Known limitations + next steps.
+- [x] Name + admission number at the top.
+- [x] Live URL + logins.
+- [x] Which Part 1 levels work.
+- [x] How to run locally.
+- [x] Diagram + request journey.
+- [x] How a readable PDF is told from an unreadable one, plus the OCR plan.
+- [x] The 401/403/404 choices and where each check lives.
+- [x] Key decisions + libraries.
+- [x] Known limitations + next steps.
 
 ### AI transcript (5)
 - [ ] `/export` of both Claude sessions (coordinator + builder) into `ai-session/`, plus share links, with
@@ -399,23 +399,23 @@ started. "smoke:" means a case in `scripts/smoke_permissions.py` (70/70 on a fre
 
 | Item | Status | Evidence |
 |---|---|---|
-| A Login (4) | Done (password placeholder) | bcrypt `app/auth.py:47`; same 401 for unknown user and wrong password `app/auth.py:22` and `:30`; 4 users `scripts/init_db.py:24`; `$2b$12$` in `check_db.py`; `test_auth.py` (22 tests); `smoke_auth.py` 12/12. Logins in `README.md` §1 (password left as `<PASSWORD>`). |
+| A Login (4) | Done | bcrypt `app/auth.py:47`; same 401 for unknown user and wrong password `app/auth.py:22` and `:30`; 4 users `scripts/init_db.py:24`; `$2b$12$` in `check_db.py`; `test_auth.py` (22 tests); `smoke_auth.py` 12/12. Logins in `README.md` §1; `PoDemo2026` verified on all four live accounts. |
 | A Role / own-data checks (9) | Done | `app/permissions.py:61` `check()`, approver first `:66`, own PO `:69`, visibility `:37`/`:42`; `test_permissions.py::test_matrix` (96 cases); smoke: creator2 GET/PUT/submit 404, creator2 approves 403, lead1 own 403, approver1 approves DRAFT 404 |
 | A Status flow (8) | Done | `TRANSITIONS` `app/permissions.py:22`, `EDITABLE` `:27`; row lock `app/pos.py:57`, status guard `app/pos.py:481`; smoke: approve again 409, approver1 + lead1 approve at once [200, 409], PUT on SUBMITTED/APPROVED 409, reject `'   '` 422; DB CHECK `db/schema.sql:72` |
 | A History (4) | Done | `record_transition` `app/pos.py:476`; append-only trigger `db/schema.sql:88` (check_db: UPDATE/DELETE/TRUNCATE refused); shown on the PO page `static/app.js:459`; smoke: "history: actions in order / who did each / reject reason kept" |
-| B Public URL + hosted DB (6) | Partial | Supabase Postgres (check_db 16/16), `UNIQUE (po_number)` `db/schema.sql:36`. **No public URL yet: Render not deployed.** |
+| B Public URL + hosted DB (6) | Done | https://two3je0147-mcaffeine-fde.onrender.com on Render + Supabase Postgres (check_db 16/16), `UNIQUE (po_number)` `db/schema.sql:36`; live: smoke_auth 12/12, smoke_permissions 70/70, 11/11 upload and PDF checks |
 | B Object storage (4) | Done | private bucket, random keys `app/storage.py:47`, 60 s signed URLs `:16`/`:56`, link after the permission check `app/pos.py:437`; Phase 2 evidence: public URL denied, expired link refused, storage failure leaves no row |
-| B Health, errors, logs (4) | Done locally | `/health` `app/main.py:139` (503 in 5.0 s with the DB down); friendly 500 + error id `:79`; DB-down 503 `:106`; timestamped stdout `:24`; one line per request `:90`; `test_phase0.py`, `test_hardening.py`. **Render log viewer not yet seen.** |
-| B Secrets (2) | Done | env only (`app/config.py`); names only `.env.example:8`; `.gitignore:2`; full-history audit: no `.env`, no real key or connection string. **Render env vars still to set.** |
+| B Health, errors, logs (4) | Done | `/health` `app/main.py:139` (503 in 5.0 s with the DB down); friendly 500 + error id `:79`; DB-down 503 `:106`; timestamped stdout `:24`; one line per request `:90`; `test_phase0.py`, `test_hardening.py`. Live `/health` 200 in 0.8 s. The Render log viewer was checked by the coordinator, not by this session. |
+| B Secrets (2) | Done | env only (`app/config.py`); names only `.env.example:8`; `.gitignore:2`; full-history audit: no `.env`, no real key or connection string. Render env vars set (the live app works end to end). |
 | B Request journey in README (4) | Done | `README.md` §4: Mermaid diagram + the upload journey, including duplicate and unreadable cases |
 | P1 L1 (8) | Done | `app/extract.py` (gate `:29`/`:132`, labels `:154`); DRAFT + method `app/pos.py:371`; checks `app/checks.py:30` (tolerance `:15`, warning `:16`); money `app/parse.py:43`; field highlights `static/app.js:495`; submit re-checks `app/pos.py:495`; duplicate 409 `app/pos.py:363` |
 | P1 L2 (7) | Done | `find_line_items` `app/extract.py:233`, continuation `:223`; editable table `static/po.html:39`; `test_extract.py::test_extracted_values` (MC-027 joined) |
 | P1 Messiness | Done | `DATE_FORMATS` `app/parse.py:60`; `test_extract.py::test_po_number_labels` / `test_date_labels` / `test_total_labels`; 4 fixtures |
 | P1 Acceptance S1-S4 | Done | `test_extract.py::test_extracted_values` + `test_checks_on_extracted_values`; Phase 4 HTTP: S3 409, nothing stored |
 | P1 OCR (optional) | Not attempted, by decision | `README.md` §5: how it would be added + which checks catch OCR errors |
-| README (5) | Done, with placeholders | `README.md` §1-§10 in the brief's order; to fill in: `<LIVE_URL>`, `<PASSWORD>`, `<YES/NO>` |
+| README (5) | Done | `README.md` §1-§10 in the brief's order; live URL, password and autocomplete filled in |
 | AI transcript (5) | Missing | export both sessions + share links |
-| Submission | Partial | repo `23JE0147_mCaffeine_FDE`; commits after every phase; live URL, transcript export pending |
+| Submission | Partial | repo `23JE0147_mCaffeine_FDE`, live URL, commits after every phase; **transcript export pending** |
 | UI in a real browser | Open | `docs/UI_TEST.md` (A-M) for Arjun; the HTTP walkthrough passed 47/47 |
 
 ### Known limitations to list in the README (collected so far)
