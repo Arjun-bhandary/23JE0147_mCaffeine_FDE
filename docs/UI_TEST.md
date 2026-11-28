@@ -31,7 +31,7 @@ Throughout:
 | A1 | Open the app. | You land on the login page: a centred card "PEP Brands · Purchase Orders", the subtitle "Upload, check and approve POs", and under the form "Demo accounts: creator1, creator2, approver1, lead1. The password is in the README." The tab shows the blue PO icon. |
 | A2 | Log in as `creator1` with a wrong password. | Red message "Wrong username or password." |
 | A3 | Log in as `nobody` with any password. | The same message, word for word. |
-| A4 | Log in as `creator1` properly. | Four tiles at the top (Draft, Waiting for approval, Approved, Rejected), all 0. Below them, "My POs (0)" with the empty state "No POs yet. Upload your first PO." and an **Upload a PO** button. The dark top bar shows the app name, `creator1` with a "Creator" chip, "Upload a PO" and **Log out**. There is no "Waiting for my decision" section. |
+| A4 | Log in as `creator1` properly. | A dark page. Four compact tiles at the top (Draft, Waiting for approval, Approved, Rejected), each a small label with a coloured dot over a large 0. Below them, "My POs (0)" with the empty state "No POs yet. Upload your first PO." and an **Upload a PO** button: the only one in the card, besides the top-bar link. The dark top bar shows the app name, `creator1` with a "Creator" chip, "Upload a PO" and **Log out**. There is no "Waiting for my decision" section. |
 
 ## B. creator1: a clean digital PO (sample 1)
 
@@ -95,7 +95,7 @@ Log in as `approver1`.
 
 | # | Do | Expect |
 |---|---|---|
-| G1 | Home. | No "My POs" and no upload link. Rows have zebra stripes and highlight on hover; clicking anywhere on a row opens the PO. "Waiting for my decision (2)" lists PO-2026-003 (creator1) and PO-2026-005 (creator2), with a "Created by" column. Drafts are not listed. |
+| G1 | Home. | No "My POs" and no upload link. Rows are separated by thin lines and turn a shade lighter on hover; clicking anywhere on a row opens the PO. "Waiting for my decision (2)" lists PO-2026-003 (creator1) and PO-2026-005 (creator2), with a "Created by" column. Drafts are not listed. |
 | G2 | Open PO-2026-003. | Read-only form, a comment box, **Approve** and **Reject**. No Save or Submit. |
 | G3 | Click **Reject** with the comment empty (or only spaces). | Red on the comment box: "A reason is required to reject a PO." Nothing changes. |
 | G4 | Comment `Total was changed from 1,42,500. Confirm with the vendor.` → **Reject** → OK. | "Rejected. The creator can now fix it and resubmit." Badge **Rejected**. |
@@ -160,7 +160,7 @@ Use PO/2026/118 from J3: creator1's PO, SUBMITTED, which both approver1 and lead
 |---|---|---|
 | M0.1 | Press Tab repeatedly on the login, list, upload and PO pages. | Every link, button and field shows a clear blue focus ring. On the upload page the whole drop zone gets the ring when its file input is focused. |
 | M0.2 | Make the window about 800 px wide (tablet). | The PO header fields go from two columns to one. The top bar wraps. The line-items table scrolls sideways instead of squashing. |
-| M0.3 | On a PO page, look at the buttons. | They sit together in one bar at the bottom of a card. Submit and Approve are solid blue, Save is outlined, and Reject is red. |
+| M0.3 | On a PO page, look at the buttons. | They sit together in one bar at the bottom of a card. Submit and Approve are light primary buttons (near-white with dark text), Save is a dark bordered secondary button, and Reject is red. |
 | M0.4 | Upload a `.txt` file, or a PDF over 5 MB. | A message appears at once ("That isn't a PDF file…" / "That file is 6.0 MB, larger than 5 MB…") and nothing is sent. |
 
 ## M. Quick security look (optional)
