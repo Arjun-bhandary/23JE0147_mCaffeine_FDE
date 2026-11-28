@@ -136,3 +136,16 @@ def test_upload_page_has_a_drop_zone_around_a_real_file_input():
     zone = re.search(r'<label id="drop-zone"[^>]*for="file"[^>]*>(.*?)</label>', html, re.S)
     assert zone and 'type="file"' in zone.group(1) and 'id="file-info"' in zone.group(1)
     assert "up to 5 MB" in zone.group(1)
+
+
+def test_favicon_is_served_and_every_page_links_it():
+    r = client.get("/favicon.svg")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml")
+    assert "<script" not in r.text and "style=" not in r.text
+    for page in PAGES:
+        assert '<link rel="icon" href="/favicon.svg"' in (STATIC / page).read_text(), page
+
+
+def test_po_page_totals_and_history_containers_exist():
+    html = (STATIC / "po.html").read_text()
+    assert 'id="totals" class="totals-box"' in html and '<ol id="history" class="timeline">' in html

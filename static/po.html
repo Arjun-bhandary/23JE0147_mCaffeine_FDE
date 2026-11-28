@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Purchase Order · PEP Brands</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
@@ -52,9 +53,9 @@
           </table>
         </div>
         <div id="lines-message"></div>
+        <div id="totals" class="totals-box" hidden></div>
         <div class="actions">
           <button id="add-line" type="button" class="secondary small">+ Add line</button>
-          <span id="totals" class="note"></span>
         </div>
       </form>
 
@@ -73,12 +74,7 @@
 
       <section class="panel">
         <h2>History</h2>
-        <div class="table-wrap">
-          <table id="history">
-            <thead><tr><th>When (IST)</th><th>Who</th><th>What</th><th>Remark</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
+        <ol id="history" class="timeline"></ol>
       </section>
     </div>
   </main>

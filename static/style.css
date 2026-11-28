@@ -169,3 +169,61 @@ td .badge { margin-left: 0; }
   .action-bar { justify-content: flex-start; }
   select { min-width: 0; width: 100%; }
 }
+
+/* ---------- Login: subtitle and the demo-accounts hint ---------- */
+.subtitle { color: var(--muted); margin: 4px 0 20px; }
+.hint.demo { margin: 16px 0 0; font-size: 0.85rem; text-align: center; }
+
+/* ---------- Home: four summary tiles ---------- */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+.tile {
+  background: var(--card); border: 1px solid var(--border); border-top-width: 4px; border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px;
+}
+.tile-count { font-size: 1.7rem; font-weight: 700; line-height: 1.1; }
+.tile-label { color: var(--muted); font-size: 0.9rem; }
+.tile.DRAFT { border-top-color: #9aa5b4; }
+.tile.SUBMITTED { border-top-color: #d99a00; }
+.tile.APPROVED { border-top-color: #2f9e55; }
+.tile.REJECTED { border-top-color: var(--danger); }
+
+/* ---------- PO page: "Issues to fix", each one a link to its field ---------- */
+.banner.issues ul { margin: 6px 0 0; padding-left: 20px; }
+.banner.issues li { margin: 2px 0; }
+button.link {
+  background: none; border: 0; padding: 0; color: #5c3b00; font-weight: normal; text-align: left;
+  text-decoration: underline; cursor: pointer; display: inline;
+}
+button.link:hover { background: none; color: var(--text); }
+
+/* ---------- PO page: the totals box (server's numbers, tick or cross) ---------- */
+.totals-box {
+  display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 14px;
+  border-radius: 6px; border: 1px solid; font-weight: 600;
+}
+.totals-box.match { background: var(--success-soft); border-color: #b5dcc0; color: #0f4f22; }
+.totals-box.mismatch { background: var(--danger-soft); border-color: #f1b8b2; color: #7a1712; }
+.totals-box .mark {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+  border-radius: 50%; color: #fff; font-size: 0.9rem; flex: none;
+}
+.totals-box.match .mark { background: var(--success-text); }
+.totals-box.mismatch .mark { background: var(--danger); }
+
+/* ---------- History: a vertical timeline ---------- */
+.timeline { list-style: none; margin: 4px 0 0 8px; padding: 0; border-left: 2px solid var(--border); }
+.timeline li { position: relative; padding: 0 0 18px 22px; }
+.timeline li:last-child { padding-bottom: 2px; }
+.timeline li::before {
+  content: ""; position: absolute; left: -8px; top: 4px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--border);
+}
+.timeline li.APPROVE::before { background: var(--success-text); }
+.timeline li.REJECT::before { background: var(--danger); }
+.timeline li.CREATE::before { background: #9aa5b4; }
+.timeline .when { color: var(--muted); font-size: 0.85rem; }
+.timeline .remark { margin-top: 4px; padding: 6px 10px; background: var(--row-alt); border-radius: 6px; }
+
+@media (max-width: 860px) {
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+}

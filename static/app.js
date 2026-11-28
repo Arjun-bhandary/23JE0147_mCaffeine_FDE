@@ -311,6 +311,12 @@ async function homePage() {
     return;
   }
 
+  const summary = byId("summary");
+  summary.replaceChildren(...["DRAFT", "SUBMITTED", "APPROVED", "REJECTED"].map((status) => el("div", { class: `tile ${status}` },
+    el("span", { class: "tile-count" }, String(pos.filter((po) => po.status === status).length)),
+    el("span", { class: "tile-label" }, STATUS_LABELS[status]))));
+  summary.hidden = false;
+
   if (me.isCreator) {
     const mine = pos.filter((po) => po.created_by === me.id);
     const filter = byId("status-filter");
@@ -517,10 +523,8 @@ function renderPo(flash) {
       ? "You created this PO, so another approver must decide it."
       : "Waiting for an approver's decision. It can't be changed until then."));
   }
-  const errors = po.checks.filter((issue) => issue.level === "error").length;
-  if (editable && errors) {
-    banners.push(banner("warning", `${errors} ${errors === 1 ? "thing needs" : "things need"} fixing before this PO can be submitted. They are marked in red below.`));
-  }
+  const errors = po.checks.filter((issue) => issue.level === "error");
+  if (editable && errors.length) banners.push(issuesSummary(errors));
   byId("banners").replaceChildren(...banners);
 
   // Header fields and line items: editable only if the server allows "edit".
@@ -537,9 +541,13 @@ function renderPo(flash) {
   }
   numberLines();
   byId("add-line").hidden = !editable;
-  byId("totals").textContent = po.totals_match === null
-    ? ""
-    : `The line totals add up to ${formatMoney(po.calculated_total)}, which ${po.totals_match ? "matches" : "does NOT match"} the PO total.`;
+  const totals = byId("totals");
+  totals.hidden = po.totals_match === null; // no lines (or a line without a total): nothing to compare
+  totals.className = `totals-box ${po.totals_match ? "match" : "mismatch"}`;
+  totals.replaceChildren(
+    el("span", { class: "mark", "aria-hidden": "true" }, po.totals_match ? "\u2713" : "\u2717"),
+    `Lines add up to ${formatMoney(po.calculated_total)} · PO total ${formatMoney(po.document_total) || "-"}`,
+    el("span", { class: "visually-hidden" }, po.totals_match ? " (they match)" : " (they don't match)"));
   showIssues(po.checks);
 
   // Buttons: only the actions the server says this user may take now.
@@ -554,12 +562,26 @@ function renderPo(flash) {
 
   byId("pdf-link").href = `${poPath()}/pdf`;
   byId("pdf-link").hidden = false;
-  byId("history").tBodies[0].replaceChildren(...po.history.map((entry) => el("tr", {},
-    el("td", {}, formatWhen(entry.at)),
-    el("td", {}, entry.actor),
-    el("td", {}, ACTION_LABELS[entry.action] || entry.action),
-    el("td", {}, entry.remark || ""))));
+  byId("history").replaceChildren(...po.history.map((entry) => el("li", { class: ACTION_LABELS[entry.action] ? entry.action : "" },
+    el("div", { class: "when" }, `${formatWhen(entry.at)} IST`),
+    el("div", {}, el("strong", {}, ACTION_LABELS[entry.action] || entry.action), ` by ${entry.actor}`),
+    entry.remark ? el("div", { class: "remark" }, entry.remark) : null)));
   byId("po").hidden = false;
+}
+
+/** "Issues to fix": one line per failed check; clicking one puts the cursor in that field. */
+function issuesSummary(errors) {
+  const items = errors.map((issue) => el("li", {}, el("button", {
+    type: "button", class: "link",
+    onclick: () => {
+      const field = issue.field === "lines" ? null : document.querySelector(`[data-field="${CSS.escape(issue.field)}"]`);
+      (field || byId("lines")).scrollIntoView({ behavior: "smooth", block: "center" });
+      if (field) field.focus({ preventScroll: true });
+    },
+  }, issue.message)));
+  return el("div", { class: "banner warning issues", role: "status" },
+    el("strong", {}, `Issues to fix before this PO can be submitted (${errors.length})`),
+    el("ul", {}, items));
 }
 
 function lineRow(line, editable) {

@@ -28,10 +28,10 @@ Throughout:
 
 | # | Do | Expect |
 |---|---|---|
-| A1 | Open the app. | You land on the login page. |
+| A1 | Open the app. | You land on the login page: a centred card "PEP Brands · Purchase Orders", the subtitle "Upload, check and approve POs", and under the form "Demo accounts: creator1, creator2, approver1, lead1. The password is in the README." The tab shows the blue PO icon. |
 | A2 | Log in as `creator1` with a wrong password. | Red message "Wrong username or password." |
 | A3 | Log in as `nobody` with any password. | The same message, word for word. |
-| A4 | Log in as `creator1` properly. | "My POs (0)" with the empty state "No POs yet. Upload your first PO." and an **Upload a PO** button. The dark top bar shows the app name, `creator1` with a "Creator" chip, "Upload a PO" and **Log out**. There is no "Waiting for my decision" section. |
+| A4 | Log in as `creator1` properly. | Four tiles at the top (Draft, Waiting for approval, Approved, Rejected), all 0. Below them, "My POs (0)" with the empty state "No POs yet. Upload your first PO." and an **Upload a PO** button. The dark top bar shows the app name, `creator1` with a "Creator" chip, "Upload a PO" and **Log out**. There is no "Waiting for my decision" section. |
 
 ## B. creator1: a clean digital PO (sample 1)
 
@@ -39,10 +39,10 @@ Throughout:
 |---|---|---|
 | B1 | Upload a PO → drag `sample_1_digital.pdf` onto the dashed drop zone (or click it and choose the file) → **Upload and read**. | Before uploading, the zone shows `sample_1_digital.pdf (42 KB)`. While it works, the button reads "Reading the PDF..." and can't be clicked again. Then the PO page opens. Blue note "Filled in from the PDF's text layer…". Badges **Draft** and **Read from the PDF**. |
 | B2 | Check the header. | PO number `PO-2026-001`, date `15-11-2026`, vendor `ABC Industries`, total `₹2,54,200.00`. |
-| B3 | Check the line items. | 5 rows. Row 4 is `MC-027`, "Coffee Body Scrub with Arabica Extract and Walnut Shell 250g" (the wrapped line is joined), qty `150`, `₹210.00`, `₹31,500.00`. No red fields. "The line totals add up to ₹2,54,200.00, which matches the PO total." |
+| B3 | Check the line items. | 5 rows. Row 4 is `MC-027`, "Coffee Body Scrub with Arabica Extract and Walnut Shell 250g" (the wrapped line is joined), qty `150`, `₹210.00`, `₹31,500.00`. No red fields. Under the table, a green box with a tick: "Lines add up to ₹2,54,200.00 · PO total ₹2,54,200.00". |
 | B4 | Click **Open original PDF**. | The PDF opens in a new tab. |
 | B5 | Click **Save changes** without changing anything. | The button reads "Saving..." for a moment, then green "Saved." All values unchanged. |
-| B6 | History table. | One row: you, "Uploaded", "Uploaded sample_1_digital.pdf, read from its text layer", with today's time in IST. |
+| B6 | History timeline. | One entry with a grey dot: today's date and time in IST, "**Uploaded** by creator1", and the remark "Uploaded sample_1_digital.pdf, read from its text layer", with today's time in IST. |
 | B7 | Back to the list. | PO-2026-001 shown as **Draft**. |
 
 ## C. creator1: the duplicate (sample 3)
@@ -56,7 +56,7 @@ Throughout:
 
 | # | Do | Expect |
 |---|---|---|
-| D1 | Upload `sample_2_mismatch.pdf`. | PO-2026-003, `20-11-2026`, XYZ Cosmetics LLP, 3 lines. The **PO total** box is red with the message "The line totals add up to ₹1,24,500.00, but the PO total says ₹1,42,500.00." The totals line says it "does NOT match". A yellow banner says 1 thing needs fixing. |
+| D1 | Upload `sample_2_mismatch.pdf`. | PO-2026-003, `20-11-2026`, XYZ Cosmetics LLP, 3 lines. The **PO total** box is red with the message "The line totals add up to ₹1,24,500.00, but the PO total says ₹1,42,500.00." Under the table, a red box with a cross: "Lines add up to ₹1,24,500.00 · PO total ₹1,42,500.00". At the top, a yellow "Issues to fix before this PO can be submitted (1)" list. Clicking its item puts the cursor in the PO total box. |
 | D2 | Click **Submit for approval** without fixing. | Red banner "This PO can't be submitted until these are fixed." The total stays red. Status is still Draft. |
 | D3 | Change the PO total to `1,24,500` → **Save changes**. | Green "Saved." The red goes. The total shows `₹1,24,500.00`. |
 | D4 | **Submit for approval**. | Green "Submitted for approval." Badge **Waiting for approval**. All fields become read-only, the buttons go, and a note says it's waiting for an approver. |
